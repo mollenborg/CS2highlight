@@ -1,0 +1,75 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="CS2highlight.AutoPlayWindow"
+        Icon="/Assets/app.ico"
+        Title="CS2 Highlights – Auto-play"
+        Width="700" Height="760" MinWidth="460" MinHeight="460">
+
+    <DockPanel Margin="14">
+        <StackPanel DockPanel.Dock="Top" Spacing="10">
+            <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="12"
+                       Text="Run 'exec cs2hl' in CS2 first and wait until the demo has loaded. Press Start (OBS recording is started/paused automatically if enabled below), then click into the CS2 window before the countdown ends. Do not touch the keyboard while it runs. The player reads CS2's console log (game/csgo/console.log) to wait for each seek to finish – add -condebug to CS2's launch options in Steam." />
+
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Settle" VerticalAlignment="Center" Width="90" />
+                <NumericUpDown x:Name="HoldBox" Value="0.3" Minimum="0" Maximum="5" Increment="0.1" Width="120" />
+                <TextBlock Text="sec after seek finished" VerticalAlignment="Center" />
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBlock Text="Countdown" VerticalAlignment="Center" Width="90" />
+                <NumericUpDown x:Name="CountdownBox" Value="5" Minimum="1" Maximum="30" Increment="1" Width="120" />
+                <TextBlock Text="sec" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <CheckBox x:Name="ReapplyBox" IsChecked="True">
+                <TextBlock TextWrapping="Wrap"
+                           Text="Re-apply view a few times after each seek (numpad 5) – needed for cameras" />
+            </CheckBox>
+
+            <Border BorderBrush="#40808080" BorderThickness="1" CornerRadius="4" Padding="8">
+                <StackPanel Spacing="6">
+                    <CheckBox x:Name="ObsBox" IsChecked="True">
+                        <TextBlock TextWrapping="Wrap"
+                                   Text="Control OBS: pause the recording during seeks/transitions (OBS → Tools → WebSocket Server Settings → Enable)" />
+                    </CheckBox>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="Host" VerticalAlignment="Center" />
+                        <TextBox x:Name="ObsHostBox" Text="localhost" Width="120" />
+                        <TextBlock Text="Port" VerticalAlignment="Center" />
+                        <NumericUpDown x:Name="ObsPortBox" Value="4455" Minimum="1" Maximum="65535" Width="120" FormatString="0" />
+                        <TextBlock Text="Password" VerticalAlignment="Center" />
+                        <TextBox x:Name="ObsPasswordBox" PasswordChar="•" Width="130" />
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <CheckBox x:Name="ObsAutoStartBox" Content="Start and stop the recording automatically" IsChecked="True" />
+                        <TextBlock Text="Resume after" VerticalAlignment="Center" Margin="12,0,0,0" />
+                        <NumericUpDown x:Name="ResumeBox" Value="1.7" Minimum="0" Maximum="5" Increment="0.1" Width="110" />
+                        <TextBlock Text="sec" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Intro / overlay / outro from the web server (Web / OBS tab) -->
+            <TextBlock x:Name="WebText" Opacity="0.8" FontSize="12" TextWrapping="Wrap" />
+            <TextBlock x:Name="LogText" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+            <TextBlock x:Name="StepText" FontWeight="SemiBold" TextWrapping="Wrap" Text="Ready" />
+            <ProgressBar x:Name="StepProgress" Minimum="0" Maximum="1" Height="6" />
+            <TextBlock x:Name="TotalText" Opacity="0.7" FontSize="12" />
+
+            <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button x:Name="StartButton" Content="Start" Classes="accent" Click="Start_Click" />
+                <Button x:Name="StopButton" Content="Stop" IsEnabled="False" Click="Stop_Click" />
+                <Button x:Name="CheckLogButton" Content="Check console log" Click="CheckLog_Click" Margin="16,0,0,0" />
+                <Button Content="Clear" Click="ClearLog_Click" />
+            </StackPanel>
+
+            <TextBlock Text="Log" FontWeight="SemiBold" Margin="0,4,0,0" />
+        </StackPanel>
+
+        <!-- Auto-play events and the relevant lines read from CS2's console log -->
+        <TextBox x:Name="LogBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                 FontFamily="Consolas, DejaVu Sans Mono, monospace" FontSize="12"
+                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto" />
+    </DockPanel>
+</Window>

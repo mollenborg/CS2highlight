@@ -1,0 +1,180 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:CS2highlight"
+             x:Class="CS2highlight.WebPanel">
+
+    <!-- Web server for OBS: intro, outro and overlay pages built from HTML templates -->
+    <Grid ColumnDefinitions="320,12,380,12,*" Margin="0,8,0,0">
+
+        <ScrollViewer Grid.Column="0">
+            <StackPanel Spacing="8" Margin="0,0,12,0">
+                <TextBlock Text="Web server" FontWeight="SemiBold" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Port" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="PortBox" Value="8765" Minimum="1024" Maximum="65535" Width="130"
+                                   FormatString="0" />
+                    <Button x:Name="ServerButton" Content="Start" Click="Server_Click" Classes="accent" />
+                </StackPanel>
+                <CheckBox x:Name="LanBox" Content="Allow other computers (OBS on another PC)" />
+                <CheckBox x:Name="StartWithAppBox" Content="Start the server when the app starts" />
+                <TextBlock x:Name="ServerStatus" TextWrapping="Wrap" FontSize="12" Opacity="0.8" Text="Stopped." />
+
+                <TextBlock Text="Addresses for OBS" FontWeight="SemiBold" Margin="0,6,0,0" />
+                <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7"
+                           Text="In OBS: add each address as a Browser source, 1920×1080, on top of the game capture in the same scene. Only the page that is on shows; the others are transparent." />
+                <TextBox x:Name="UrlsBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                         FontFamily="Consolas, DejaVu Sans Mono, monospace" FontSize="12" MinHeight="70" />
+                <Button Content="Open control page in browser" Click="OpenControl_Click" />
+
+                <TextBlock Text="Templates" FontWeight="SemiBold" Margin="0,6,0,0" />
+                <TextBox x:Name="FolderBox" IsReadOnly="True" TextWrapping="Wrap" FontSize="12" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Content="Open folder" Click="OpenFolder_Click" />
+                    <Button Content="Refresh lists" Click="Refresh_Click" />
+                </StackPanel>
+                <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7"
+                           Text="Put your own .html files in intro/, outro/ or overlay/ – they show up in the dropdowns. Images go in assets/ and are used as /assets/name.png." />
+
+                <TextBlock Text="Sounds" FontWeight="SemiBold" Margin="0,6,0,0" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Volume" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="SoundVolumeBox" Value="80" Minimum="0" Maximum="100" Increment="5"
+                                   Width="120" FormatString="0" />
+                    <TextBlock Text="%" VerticalAlignment="Center" />
+                    <Button Content="Open sounds folder" Click="OpenSounds_Click" />
+                </StackPanel>
+                <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7"
+                           Text="Put .mp3, .ogg or .wav files in assets/sounds and pick them for the intro/outro (Refresh lists). In OBS, tick 'Control audio via OBS' on the intro and outro Browser sources, so the sound is recorded." />
+
+                <TextBlock Text="During auto-play" FontWeight="SemiBold" Margin="0,6,0,0" />
+                <CheckBox x:Name="IntroAutoBox" Content="Show the intro before the first clip" />
+                <CheckBox x:Name="OverlayAutoBox" Content="Show the overlay on the focus players' clips" />
+                <CheckBox x:Name="OutroAutoBox" Content="Show the outro after the last clip" />
+                <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7"
+                           Text="The recording runs while the intro and outro are shown, for the time set for each page. The demo is paused under the intro, so only the page's sound is recorded. The outro lies over the end of the match, so the game's end sound is recorded too." />
+            </StackPanel>
+        </ScrollViewer>
+
+        <ScrollViewer Grid.Column="2">
+            <StackPanel Spacing="8" Margin="0,0,12,0">
+
+                <TextBlock Text="Intro" FontWeight="SemiBold" FontSize="15" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Edit" Margin="6,0,0,0" Click="EditIntro_Click" />
+                    <TextBlock Text="Template" VerticalAlignment="Center" Width="70" />
+                    <ComboBox x:Name="IntroTemplateBox" HorizontalAlignment="Stretch" />
+                </DockPanel>
+                <TextBox x:Name="IntroTitleBox" PlaceholderText="Heading (optional)" />
+                <TextBox x:Name="IntroContentBox" PlaceholderText="Text (optional)" AcceptsReturn="True"
+                         TextWrapping="Wrap" Height="70" />
+                <CheckBox x:Name="IntroPlayersBox" Content="Line with the focus players" />
+                <TextBlock x:Name="IntroPlayersText" FontSize="12" Opacity="0.7" TextWrapping="Wrap" Margin="24,0,0,0" />
+                <DockPanel>
+                    <TextBlock Text="Sound" VerticalAlignment="Center" Width="70" />
+                    <ComboBox x:Name="IntroSoundBox" HorizontalAlignment="Stretch" />
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Show for" VerticalAlignment="Center" Width="70" />
+                    <NumericUpDown x:Name="IntroSecondsBox" Value="6" Minimum="1" Maximum="120" Increment="1" Width="120" />
+                    <TextBlock Text="sec" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Content="Preview" Click="PreviewIntro_Click" />
+                    <Button Content="Show in OBS now" Click="ShowIntro_Click" />
+                </StackPanel>
+
+                <Separator Margin="0,6" />
+
+                <TextBlock Text="Outro" FontWeight="SemiBold" FontSize="15" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Edit" Margin="6,0,0,0" Click="EditOutro_Click" />
+                    <TextBlock Text="Template" VerticalAlignment="Center" Width="70" />
+                    <ComboBox x:Name="OutroTemplateBox" HorizontalAlignment="Stretch" />
+                </DockPanel>
+                <TextBox x:Name="OutroTitleBox" PlaceholderText="Heading (optional)" />
+                <TextBox x:Name="OutroContentBox" PlaceholderText="Text (optional)" AcceptsReturn="True"
+                         TextWrapping="Wrap" Height="70" />
+                <CheckBox x:Name="OutroScoreboardBox" Content="Scoreboard" />
+                <DockPanel Margin="24,0,0,0">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4">
+                        <Button Content="All" Click="ScoreAll_Click" />
+                        <Button Content="Focus" Click="ScoreFocus_Click" />
+                        <Button Content="None" Click="ScoreNone_Click" />
+                    </StackPanel>
+                    <TextBlock Text="Players shown" VerticalAlignment="Center" FontSize="12" />
+                </DockPanel>
+                <Border Margin="24,0,0,0" BorderThickness="1" CornerRadius="4" Padding="4" BorderBrush="#40808080"
+                        MaxHeight="230">
+                    <ScrollViewer>
+                        <StackPanel>
+                            <TextBlock x:Name="NoDemoText" Text="Open a demo to pick players (the preview uses sample data)."
+                                       FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
+                            <ItemsControl x:Name="ScorePlayersList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="local:SelectablePlayer">
+                                        <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Display}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+                <DockPanel>
+                    <TextBlock Text="Sound" VerticalAlignment="Center" Width="70" />
+                    <ComboBox x:Name="OutroSoundBox" HorizontalAlignment="Stretch" />
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Show for" VerticalAlignment="Center" Width="70" />
+                    <NumericUpDown x:Name="OutroSecondsBox" Value="10" Minimum="1" Maximum="300" Increment="1" Width="120" />
+                    <TextBlock Text="sec" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Content="Preview" Click="PreviewOutro_Click" />
+                    <Button Content="Show in OBS now" Click="ShowOutro_Click" />
+                </StackPanel>
+
+                <Separator Margin="0,6" />
+
+                <TextBlock Text="Overlay during clips" FontWeight="SemiBold" FontSize="15" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="Edit" Margin="6,0,0,0" Click="EditOverlay_Click" />
+                    <TextBlock Text="Template" VerticalAlignment="Center" Width="70" />
+                    <ComboBox x:Name="OverlayTemplateBox" HorizontalAlignment="Stretch" />
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Button Content="Preview" Click="PreviewOverlay_Click" />
+                    <Button Content="Hide everything in OBS" Click="HideAll_Click" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <DockPanel Grid.Column="4">
+            <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,6">
+                <DockPanel>
+                    <TextBlock Text="Template editor" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock x:Name="EditorTitle" Margin="10,0,0,0" Opacity="0.7" VerticalAlignment="Center"
+                               Text="– press Edit next to a template" />
+                </DockPanel>
+                <WrapPanel ItemSpacing="6" LineSpacing="6">
+                    <Button x:Name="SaveButton" Content="Save" Classes="accent" Click="Save_Click" IsEnabled="False" />
+                    <Button x:Name="PreviewEditedButton" Content="Preview" Click="PreviewEdited_Click" IsEnabled="False" />
+                    <Button x:Name="ReloadButton" Content="Reload" Click="Reload_Click" IsEnabled="False" />
+                    <Button x:Name="RestoreButton" Content="Restore standard.html" Click="Restore_Click" IsEnabled="False" />
+                    <TextBox x:Name="SaveAsNameBox" PlaceholderText="new-name.html" Width="160" />
+                    <Button x:Name="SaveAsButton" Content="Save as new" Click="SaveAs_Click" IsEnabled="False" />
+                </WrapPanel>
+                <TextBlock x:Name="EditorStatus" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Expander DockPanel.Dock="Bottom" Header="Placeholders" Margin="0,6,0,0" HorizontalAlignment="Stretch">
+                <TextBlock TextWrapping="Wrap" FontSize="12" FontFamily="Consolas, DejaVu Sans Mono, monospace"
+                           Text="All pages: {{title}} {{content}} {{content_html}} {{map}} {{map_name}} {{demo}} {{date}} {{seconds}}&#10;Intro: {{players}} {{players_text}} {{players_count}} {{players_hidden}}&#10;Outro: {{scoreboard}} {{team_a}} {{team_b}} {{score_a}} {{score_b}} {{scoreboard_hidden}}&#10;Overlay: {{player}} {{round}} {{tags}} {{details}} {{clock}} {{clip_index}} {{clip_count}} {{clip_title}}&#10;{{title_hidden}} / {{content_hidden}} give the class cs2hl-hidden when empty.&#10;The class cs2hl-show is on &lt;html&gt; while the page is on; --cs2hl-seconds holds the show time." />
+            </Expander>
+
+            <TextBox x:Name="EditorBox" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
+                     FontFamily="Consolas, DejaVu Sans Mono, monospace" FontSize="12"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto" />
+        </DockPanel>
+    </Grid>
+</UserControl>

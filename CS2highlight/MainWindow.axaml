@@ -1,0 +1,269 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:CS2highlight"
+        x:Class="CS2highlight.MainWindow"
+        Icon="/Assets/app.ico"
+        Title="CS2 Highlights"
+        Width="1250" Height="780">
+
+    <TabControl Margin="8,4,8,8">
+    <TabItem Header="Highlights">
+    <DockPanel Margin="4,8,4,4">
+
+        <!-- Top: open demo -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="0,0,0,10">
+            <Button x:Name="OpenButton" Content="Open CS2 demo…" Click="OpenDemo_Click" />
+            <ProgressBar x:Name="Busy" IsIndeterminate="True" IsVisible="False" Width="160" VerticalAlignment="Center" />
+            <TextBlock x:Name="StatusText" VerticalAlignment="Center" Text="Choose a .dem file to start." />
+        </StackPanel>
+
+        <!-- Bottom: export -->
+        <Border DockPanel.Dock="Bottom" Padding="10" Margin="0,10,0,0" CornerRadius="6"
+                Background="#18808080">
+            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto" >
+                <TextBlock Text="CS2 csgo folder:" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <TextBox x:Name="CsgoFolderBox" Grid.Column="1" />
+                <Button Grid.Column="2" Content="Browse…" Margin="8,0,0,0" Click="BrowseCsgo_Click" />
+
+                <!-- The buttons stay visible on the right; the options wrap when the window is narrow -->
+                <DockPanel Grid.Row="1" Grid.ColumnSpan="3" Margin="0,8,0,0">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" Margin="16,0,0,0"
+                                VerticalAlignment="Top">
+                        <Button x:Name="ExportButton" Content="Export to CS2" Click="Export_Click" IsEnabled="False"
+                                Classes="accent" />
+                        <Button x:Name="AutoPlayButton" Content="Auto-play…" Click="AutoPlay_Click" IsEnabled="False" />
+                    </StackPanel>
+                    <WrapPanel ItemSpacing="16" LineSpacing="4">
+                        <CheckBox x:Name="CopyDemoBox" Content="Copy demo to csgo folder" IsChecked="True" />
+                        <CheckBox x:Name="CleanHudBox" Content="Clean HUD (kill feed only)" IsChecked="False" />
+                        <CheckBox x:Name="HideDemoUiBox" Content="Hide demo controls" IsChecked="True" />
+                        <CheckBox x:Name="XRayBox" Content="X-ray" IsChecked="True" />
+                        <CheckBox x:Name="ChaseBox" Content="Chase cam instead of first-person" />
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <TextBlock Text="spec_mode" VerticalAlignment="Center" />
+                            <NumericUpDown x:Name="ChaseModeBox" Value="2" Minimum="0" Maximum="6" Width="100" />
+                        </StackPanel>
+                    </WrapPanel>
+                </DockPanel>
+
+                <TextBox x:Name="InstructionsBox" Grid.Row="2" Grid.ColumnSpan="3" Margin="0,8,0,0"
+                         IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" IsVisible="False"
+                         FontFamily="Consolas, DejaVu Sans Mono, monospace" />
+            </Grid>
+        </Border>
+
+        <!-- The two splitters can be dragged; the widths are remembered -->
+        <Grid x:Name="MainColumns">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300" MinWidth="180" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="380" MinWidth="260" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="*" MinWidth="400" />
+            </Grid.ColumnDefinitions>
+            <GridSplitter Grid.Column="1" ResizeDirection="Columns" Background="#18808080" />
+            <GridSplitter Grid.Column="3" ResizeDirection="Columns" Background="#18808080" />
+
+            <DockPanel Grid.Column="0">
+                <TextBlock DockPanel.Dock="Top" Text="Players to focus on" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <Border BorderThickness="1" CornerRadius="4" Padding="4"
+                        BorderBrush="#40808080">
+                    <ScrollViewer>
+                        <ItemsControl x:Name="PlayersList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:SelectablePlayer">
+                                    <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Display}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+            </DockPanel>
+
+            <ScrollViewer Grid.Column="2">
+            <StackPanel Spacing="8" Margin="0,0,12,0">
+                <TextBlock Text="What counts as a highlight?" FontWeight="SemiBold" />
+                <CheckBox x:Name="MultiKillBox" Content="Multikills" IsChecked="True" />
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="24,0,0,0">
+                    <TextBlock Text="At least" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="MinMultiKillBox" Value="3" Minimum="2" Maximum="5" Width="110" />
+                    <TextBlock Text="kills" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="24,0,0,0">
+                    <TextBlock Text="Split at gap &gt;" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="MaxGapBox" Value="10" Minimum="3" Maximum="120" Width="110" />
+                    <TextBlock Text="sec" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <CheckBox x:Name="ClutchBox" Content="Clutches (1vN)" IsChecked="True" />
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="24,0,0,0">
+                    <TextBlock Text="At least 1v" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="MinClutchBox" Value="2" Minimum="1" Maximum="5" Width="110" />
+                </StackPanel>
+                <CheckBox x:Name="LostClutchBox" Content="Include lost clutches" Margin="24,0,0,0" />
+
+                <TextBlock Text="Sniper" FontWeight="SemiBold" Margin="0,6,0,0" />
+                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+                    <CheckBox x:Name="AwpHsBox" Content="AWP headshot" />
+                    <CheckBox x:Name="AwpNoscopeBox" Grid.Column="1" Content="AWP noscope" IsChecked="True" />
+                    <CheckBox x:Name="ScoutHsBox" Grid.Row="1" Content="Scout headshot" />
+                    <CheckBox x:Name="ScoutNoscopeBox" Grid.Row="1" Grid.Column="1" Content="Scout noscope" IsChecked="True" />
+                </Grid>
+
+                <TextBlock Text="Other" FontWeight="SemiBold" Margin="0,6,0,0" />
+                <CheckBox x:Name="LowHpBox" Content="Kill with low HP" IsChecked="True" />
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="24,0,0,0">
+                    <TextBlock Text="Max" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="LowHpMaxBox" Value="1" Minimum="1" Maximum="50" Width="110" />
+                    <TextBlock Text="HP" VerticalAlignment="Center" />
+                </StackPanel>
+                <CheckBox x:Name="TeamKillBox" Content="Team kill (between focus players)" />
+                <CheckBox x:Name="TeamDamageBox" Content="Damage to teammates" />
+                <WrapPanel Margin="24,0,0,0" ItemSpacing="12">
+                    <CheckBox x:Name="TeamDamageGrenadeBox" Content="Grenades/fire" IsChecked="True" />
+                    <CheckBox x:Name="TeamDamageKnifeBox" Content="Knife" IsChecked="True" />
+                    <CheckBox x:Name="TeamDamageShotsBox" Content="Shots" IsChecked="True" />
+                </WrapPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="24,0,0,0">
+                    <TextBlock Text="At least" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="TeamDamageMinBox" Value="10" Minimum="1" Maximum="500" Increment="5" Width="110" />
+                    <TextBlock Text="HP" VerticalAlignment="Center" />
+                </StackPanel>
+                <CheckBox x:Name="GrenadeDamageBox" Content="Grenade damage (HE/molotov), no kill needed" />
+                <WrapPanel Margin="24,0,0,0" ItemSpacing="12">
+                    <CheckBox x:Name="GrenadeDamageEnemyBox" Content="Enemies" IsChecked="True" />
+                    <CheckBox x:Name="GrenadeDamageMateBox" Content="Teammates" IsChecked="True" />
+                </WrapPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="24,0,0,0">
+                    <TextBlock Text="At least" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="GrenadeDamageMinBox" Value="30" Minimum="1" Maximum="500" Increment="5" Width="110" />
+                    <TextBlock Text="HP per grenade" VerticalAlignment="Center" />
+                </StackPanel>
+                <CheckBox x:Name="SpecialBox" IsChecked="True">
+                    <TextBlock TextWrapping="Wrap"
+                               Text="Funny kills (wallbang, smoke, blind, in the air, knife, zeus, HE, collateral)" />
+                </CheckBox>
+                <CheckBox x:Name="DualGrenadeBox">
+                    <TextBlock TextWrapping="Wrap"
+                               Text="Grenade hits as dual clip: the thrower until just before it goes off, then the victim (HE/molotov kills, grenade damage and grenade team damage)" />
+                </CheckBox>
+
+                <TextBlock Text="Bomb" FontWeight="SemiBold" Margin="0,6,0,0" />
+                <CheckBox x:Name="BombPlantBox" Content="Bomb plant, if it explodes (T focus)" IsChecked="True" />
+                <CheckBox x:Name="BombExplodeBox" Content="Bomb explosion (T focus)" IsChecked="True" />
+                <CheckBox x:Name="DefuseBox" Content="Defuse (CT focus)" IsChecked="True" />
+                <CheckBox x:Name="PlantDeniedBox" IsChecked="True">
+                    <TextBlock TextWrapping="Wrap" Text="Plant denied (planter killed while planting)" />
+                </CheckBox>
+                <CheckBox x:Name="DefuseDeniedBox" IsChecked="True">
+                    <TextBlock TextWrapping="Wrap" Text="Defuse denied (defuser killed while defusing)" />
+                </CheckBox>
+                <TextBlock Margin="24,0,0,0" FontSize="12" Opacity="0.7" TextWrapping="Wrap"
+                           Text="Focus players on one team: only when that team denies. On both teams: all denials." />
+
+                <CheckBox x:Name="MassacreBox" Content="Massacre (same team dying close together)" IsChecked="True" />
+                <StackPanel Orientation="Horizontal" Spacing="6" Margin="24,0,0,0">
+                    <TextBlock Text="At least" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="MassacreMinBox" Value="3" Minimum="2" Maximum="5" Width="100" />
+                    <TextBlock Text="deaths in" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="MassacreSecBox" Value="6" Minimum="1" Maximum="30" Width="100" />
+                    <TextBlock Text="s" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <Separator />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Sec. before" VerticalAlignment="Center" Width="60" />
+                    <NumericUpDown x:Name="LeadBox" Value="5" Minimum="0" Maximum="30" Width="110" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Sec. after" VerticalAlignment="Center" Width="60" />
+                    <NumericUpDown x:Name="TailBox" Value="3" Minimum="0" Maximum="30" Width="110" />
+                </StackPanel>
+
+                <Separator />
+                <TextBlock Text="Cameras" FontWeight="SemiBold" />
+                <CheckBox x:Name="UseCamerasBox" IsChecked="True" Content="Camera by default (auto camera; can be changed per clip)" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="…" Margin="6,0,0,0" Click="BrowseCameras_Click" />
+                    <TextBox x:Name="CameraFolderBox" PlaceholderText="Folder with cam_&lt;map&gt;.cfg" />
+                </DockPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Shift toward victim" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="CameraShiftBox" Value="30" Minimum="0" Maximum="50" Increment="5" Width="110" />
+                    <TextBlock Text="%" VerticalAlignment="Center" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Text="Camera view ±" VerticalAlignment="Center" />
+                    <NumericUpDown x:Name="CameraViewBox" Value="40" Minimum="10" Maximum="90" Increment="5" Width="110" />
+                    <TextBlock Text="°" VerticalAlignment="Center" />
+                </StackPanel>
+                <TextBlock x:Name="CameraStatus" Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+                <CheckBox x:Name="IntroSpawnBox" Content="Start with spawn camera (round 1)" />
+                <StackPanel Orientation="Horizontal" Spacing="12" Margin="24,0,0,0">
+                    <RadioButton x:Name="IntroTBox" GroupName="IntroTeam" Content="T spawn" IsChecked="True" />
+                    <RadioButton x:Name="IntroCtBox" GroupName="IntroTeam" Content="CT spawn" />
+                </StackPanel>
+
+                <Button x:Name="FindButton" Content="Find highlights" Click="Find_Click" IsEnabled="False"
+                        HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+            </StackPanel>
+            </ScrollViewer>
+
+            <DockPanel Grid.Column="4">
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+                        <Button Content="All" Click="SelectAll_Click" />
+                        <Button Content="None" Click="SelectNone_Click" />
+                        <Button Content="All camera" Click="AllCamera_Click" Margin="12,0,0,0" />
+                        <Button Content="All first-person" Click="AllFirstPerson_Click" />
+                    </StackPanel>
+                    <TextBlock x:Name="HighlightHeader" Text="Highlights" FontWeight="SemiBold" VerticalAlignment="Center" />
+                </DockPanel>
+                <Border BorderThickness="1" CornerRadius="4" Padding="4"
+                        BorderBrush="#40808080">
+                    <ScrollViewer>
+                        <ItemsControl x:Name="HighlightsList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:Highlight">
+                                    <!-- A thin line under each clip keeps long lists readable -->
+                                    <Border BorderThickness="0,0,0,1" BorderBrush="#30808080" Padding="0,5">
+                                    <DockPanel>
+                                        <!-- View: first-person, victim view or one of the nearest cameras -->
+                                        <ComboBox DockPanel.Dock="Right" Margin="12,0,4,0" VerticalAlignment="Center"
+                                                  MinWidth="200"
+                                                  ItemsSource="{Binding ViewOptions}"
+                                                  SelectedItem="{Binding SelectedView}">
+                                            <ComboBox.ItemTemplate>
+                                                <DataTemplate x:DataType="local:ViewOption">
+                                                    <TextBlock Text="{Binding Label}" />
+                                                </DataTemplate>
+                                            </ComboBox.ItemTemplate>
+                                        </ComboBox>
+                                        <CheckBox IsChecked="{Binding IsSelected}">
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                                <TextBlock Text="{Binding Subtitle}" Opacity="0.7" FontSize="12"
+                                                           TextWrapping="Wrap" />
+                                                <!-- Same footage may appear twice -->
+                                                <TextBlock Text="{Binding OverlapNote}" IsVisible="{Binding HasOverlap}"
+                                                           Foreground="Orange" FontSize="12" TextWrapping="Wrap" />
+                                            </StackPanel>
+                                        </CheckBox>
+                                    </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Border>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+    </TabItem>
+
+    <!-- Web server for OBS: intro / outro / overlay pages -->
+    <TabItem Header="Web / OBS">
+        <local:WebPanel x:Name="WebPanel" />
+    </TabItem>
+    </TabControl>
+</Window>

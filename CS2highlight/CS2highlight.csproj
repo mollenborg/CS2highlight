@@ -1,0 +1,53 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>WinExe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <ApplicationManifest>app.manifest</ApplicationManifest>
+        <!-- Icon of the .exe on Windows (Explorer, taskbar shortcut) -->
+        <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+        <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+        <!-- Shown under Properties → Details on the Windows .exe -->
+        <Product>CS2 Highlights</Product>
+        <Company>Gamle Gamere</Company>
+        <Copyright>Copyright © 2026 Gamle Gamere – https://gamle.dk/cs2hl</Copyright>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- Web server for the OBS pages (Kestrel); part of .NET, no extra package -->
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+        <PackageReference Include="Avalonia" Version="12.1.6" />
+        <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+        <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+        <PackageReference Include="Avalonia.Fonts.Inter" Version="12.1.6" />
+        <PackageReference Include="DemoFile.Game.Cs" Version="0.46.1" />
+        <PackageReference Include="AvaloniaUI.DiagnosticsSupport" Version="2.2.3">
+            <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+            <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+        </PackageReference>
+    </ItemGroup>
+
+    <!-- Window icon (title bar / taskbar on Linux and Windows), loaded as /Assets/app.ico -->
+    <ItemGroup>
+        <AvaloniaResource Include="Assets\**" />
+    </ItemGroup>
+
+    <!-- The licenses must follow the program in every package -->
+    <ItemGroup>
+        <None Include="..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+        <None Include="..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
+    </ItemGroup>
+
+    <!-- Camera files (cam_<map>.cfg) are copied to the output on build -->
+    <ItemGroup>
+        <None Update="Cameras\*.cfg" CopyToOutputDirectory="PreserveNewest" />
+        <!-- Learned space data (space_<map>.bin) for automatic cameras -->
+        <None Update="Maps\*.bin" CopyToOutputDirectory="PreserveNewest" />
+        <!-- Standard web templates; copied to the user's template folder on first start -->
+        <None Update="Web\**\*" CopyToOutputDirectory="PreserveNewest" />
+        <None Update="Cameras\cam_nuke.cfg">
+          <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </None>
+    </ItemGroup>
+</Project>

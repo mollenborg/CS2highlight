@@ -1,0 +1,42 @@
+<!doctype html>
+<!--
+  CS2 Highlights – standard overlay during the clips (1920×1080 browser source in OBS, transparent)
+
+  Placeholders: {{player}} {{round}} {{tags}} {{details}} {{clock}} {{clip_index}} {{clip_count}} {{clip_title}}
+                {{map}} {{map_name}} {{demo}} {{date}}
+  The app adds "cs2hl-show" to <html> while a clip plays; the page is reloaded for every new clip.
+  The CSS variable --cs2hl-elapsed holds the seconds since the clip started (updated 4 times a second).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overlay</title>
+<style>
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: transparent; }
+  body { font-family: "Inter", "Segoe UI", "Noto Sans", "DejaVu Sans", Arial, sans-serif; color: #fff; }
+
+  .lower { position: absolute; left: 3vw; bottom: 12vh; display: flex; align-items: stretch; opacity: 0; transition: opacity .4s; }
+  .cs2hl-show .lower { opacity: 1; animation: slide-in .7s cubic-bezier(.2,.8,.2,1) both, slide-out .6s 6s ease forwards; }
+
+  .round { background: #de9b35; color: #111; font-weight: 800; font-size: 1.2vw; padding: 0 1vw; display: flex; align-items: center; }
+  .box { background: rgba(13, 15, 20, .82); padding: .7vw 1.4vw .8vw; border-left: .25vw solid #de9b35; }
+  .player { font-size: 1.9vw; font-weight: 800; line-height: 1.1; }
+  .tags { font-size: 1.15vw; font-weight: 600; color: #de9b35; margin-top: .25vw; text-transform: uppercase; letter-spacing: .06em; }
+  .details { font-size: .85vw; opacity: .65; margin-top: .3vw; }
+
+  @keyframes slide-in { from { opacity: 0; transform: translateX(-3vw); } to { opacity: 1; transform: none; } }
+  /* The name tag leaves after 6 s so the rest of the clip is clean; remove this line to keep it */
+  @keyframes slide-out { to { opacity: 0; transform: translateX(-3vw); } }
+</style>
+</head>
+<body>
+  <div class="lower">
+    <div class="round">R{{round}}</div>
+    <div class="box">
+      <div class="player">{{player}}</div>
+      <div class="tags">{{tags}}</div>
+      <div class="details">{{details}}</div>
+    </div>
+  </div>
+</body>
+</html>

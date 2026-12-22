@@ -1,0 +1,69 @@
+<!doctype html>
+<!--
+  CS2 Highlights – standard intro (1920×1080 browser source in OBS)
+
+  Copy this file to make your own (or use "Save as…" in the app). Placeholders:
+    {{title}} {{content}} {{content_html}}       heading and text from the app
+    {{players}}                                  focus players as <span class="player">…</span>
+    {{players_text}} {{players_count}}            the same as plain text / a number
+    {{map}} {{map_name}} {{demo}} {{date}} {{seconds}}
+    {{title_hidden}} {{content_hidden}} {{players_hidden}}
+                                                 "cs2hl-hidden" when the thing is empty/turned off
+  The app adds the class "cs2hl-show" to <html> while the intro is on, and sets the CSS variable
+  --cs2hl-seconds (how long it is shown). Images etc. go in the assets folder: <img src="/assets/logo.png">
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Intro</title>
+<style>
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: transparent; }
+  body { font-family: "Inter", "Segoe UI", "Noto Sans", "DejaVu Sans", Arial, sans-serif; color: #f2f2f2; }
+
+  .stage {
+    position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center;
+    padding: 0 9vw; box-sizing: border-box;
+    background:
+      radial-gradient(ellipse at 20% 30%, rgba(222, 155, 53, .22), transparent 55%),
+      radial-gradient(ellipse at 85% 80%, rgba(93, 121, 174, .25), transparent 60%),
+      #0d0f14;
+    opacity: 0; transition: opacity .6s ease;
+  }
+  .cs2hl-show .stage { opacity: 1; animation: fade-in .8s ease both; }
+
+  .map { font-size: 1.3vw; letter-spacing: .5em; text-transform: uppercase; color: #de9b35; margin-bottom: 1.5vw; }
+  h1 {
+    margin: 0; font-size: 6.2vw; line-height: 1.02; font-weight: 800; letter-spacing: -.02em;
+    animation: slide-up .9s .15s ease both;
+  }
+  .bar { width: 8vw; height: .45vw; background: #de9b35; margin: 2vw 0; animation: grow .9s .3s ease both; }
+  .content { font-size: 1.8vw; line-height: 1.45; max-width: 60vw; opacity: .85; animation: slide-up .9s .35s ease both; }
+
+  .players { display: flex; flex-wrap: wrap; align-items: center; gap: 1vw; margin-top: 3vw; animation: slide-up .9s .5s ease both; }
+  .players .label { font-size: 1.1vw; letter-spacing: .3em; text-transform: uppercase; opacity: .6; margin-right: .6vw; }
+  .player {
+    font-size: 1.7vw; font-weight: 700; padding: .55vw 1.4vw; border-radius: .4vw;
+    background: rgba(255, 255, 255, .08); border-left: .3vw solid #de9b35;
+  }
+
+  /* Shrinks over the time the intro is shown */
+  .timer { position: absolute; left: 0; bottom: 0; height: .35vw; width: 100%; background: #de9b35; transform-origin: left; }
+  .cs2hl-show .timer { animation: shrink var(--cs2hl-seconds, 6s) linear both; }
+
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slide-up { from { opacity: 0; transform: translateY(2vw); } to { opacity: 1; transform: none; } }
+  @keyframes grow { from { width: 0; } }
+  @keyframes shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="map">{{map_name}}</div>
+    <h1 class="{{title_hidden}}">{{title}}</h1>
+    <div class="bar"></div>
+    <div class="content {{content_hidden}}">{{content}}</div>
+    <div class="players {{players_hidden}}"><span class="label">Featuring</span>{{players}}</div>
+    <div class="timer"></div>
+  </div>
+</body>
+</html>

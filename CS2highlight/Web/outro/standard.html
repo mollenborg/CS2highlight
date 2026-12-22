@@ -1,0 +1,68 @@
+<!doctype html>
+<!--
+  CS2 Highlights – standard outro (1920×1080 browser source in OBS)
+
+  Placeholders:
+    {{title}} {{content}} {{content_html}}       heading and text from the app
+    {{scoreboard}}                               the whole scoreboard (score line + one table per team)
+    {{team_a}} {{team_b}} {{score_a}} {{score_b}} team names and rounds won, if you build your own
+    {{players}} {{players_text}}                  focus players
+    {{map}} {{map_name}} {{demo}} {{date}} {{seconds}}
+    {{title_hidden}} {{content_hidden}} {{scoreboard_hidden}}
+  Scoreboard HTML: div.scoreboard > div.sb-score + div.sb-teams > table.sb-table.sb-ct / .sb-t;
+  focus players' rows have class "focus". The app adds "cs2hl-show" to <html> while the outro is on.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Outro</title>
+<style>
+  html, body { margin: 0; width: 100vw; height: 100vh; overflow: hidden; background: transparent; }
+  body { font-family: "Inter", "Segoe UI", "Noto Sans", "DejaVu Sans", Arial, sans-serif; color: #f2f2f2; }
+
+  .stage {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 4vw 6vw; box-sizing: border-box; text-align: center;
+    background:
+      radial-gradient(ellipse at 15% 20%, rgba(93, 121, 174, .25), transparent 55%),
+      radial-gradient(ellipse at 85% 85%, rgba(222, 155, 53, .2), transparent 55%),
+      #0d0f14;
+    opacity: 0; transition: opacity .8s ease;
+  }
+  .cs2hl-show .stage { opacity: 1; animation: fade-in .8s ease both; }
+
+  h1 { margin: 0; font-size: 4.2vw; font-weight: 800; letter-spacing: -.02em; animation: slide-up .8s .1s ease both; }
+  .content { font-size: 1.5vw; line-height: 1.45; max-width: 60vw; opacity: .8; margin-top: 1vw; animation: slide-up .8s .2s ease both; }
+  .map { font-size: 1vw; letter-spacing: .5em; text-transform: uppercase; color: #de9b35; margin-bottom: 1vw; }
+
+  .scoreboard { margin-top: 2.5vw; width: 100%; animation: slide-up .9s .35s ease both; }
+  .sb-score { display: flex; justify-content: center; align-items: center; gap: 1.6vw; font-size: 2vw; font-weight: 700; margin-bottom: 2vw; }
+  .sb-score .sb-num { font-size: 4vw; font-weight: 800; }
+  .sb-sep { opacity: .4; font-size: 3vw; }
+  .sb-ct { color: #8fb3ef; } .sb-t { color: #eab35a; }
+  .sb-score .sb-name { color: #f2f2f2; opacity: .9; }
+
+  .sb-teams { display: flex; gap: 3vw; justify-content: center; align-items: flex-start; }
+  .sb-table { border-collapse: collapse; font-size: 1.25vw; min-width: 36vw; color: #f2f2f2; background: rgba(255,255,255,.04); }
+  .sb-table caption { text-align: left; font-weight: 700; font-size: 1.4vw; padding: 0 0 .6vw .2vw; }
+  .sb-table.sb-ct caption { color: #8fb3ef; } .sb-table.sb-t caption { color: #eab35a; }
+  .sb-table caption .sb-num { opacity: .6; margin-left: .5vw; }
+  .sb-table th { font-size: .85vw; letter-spacing: .15em; text-transform: uppercase; opacity: .55; font-weight: 600; padding: .5vw .8vw; text-align: right; }
+  .sb-table td { padding: .55vw .8vw; text-align: right; border-top: 1px solid rgba(255,255,255,.07); font-variant-numeric: tabular-nums; }
+  .sb-table .sb-player { text-align: left; }
+  .sb-table tr.focus td { background: rgba(222, 155, 53, .16); font-weight: 700; }
+  .sb-table.sb-ct tr.focus td { background: rgba(93, 121, 174, .25); }
+
+  @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slide-up { from { opacity: 0; transform: translateY(1.5vw); } to { opacity: 1; transform: none; } }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="map">{{map_name}}</div>
+    <h1 class="{{title_hidden}}">{{title}}</h1>
+    <div class="content {{content_hidden}}">{{content}}</div>
+    <div class="{{scoreboard_hidden}}">{{scoreboard}}</div>
+  </div>
+</body>
+</html>
