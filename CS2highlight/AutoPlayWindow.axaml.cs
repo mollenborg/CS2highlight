@@ -48,9 +48,12 @@ public partial class AutoPlayWindow : Window
     public AutoPlayWindow() : this([], [], []) { }
 
     public AutoPlayWindow(IReadOnlyList<PlaylistEntry> entries, string[] logCandidates,
-        IReadOnlyCollection<string> focusKeys)
+        IReadOnlyCollection<string> focusKeys, string cfgName = Cs2Exporter.CfgName)
     {
         InitializeComponent();
+        // The cfg that runs in CS2 must be the one these steps come from
+        HelpText.Text = HelpText.Text?.Replace($"exec {Cs2Exporter.CfgName}", $"exec {cfgName}");
+        Title += $" – {cfgName}.cfg";
         _entries = entries;
         _logCandidates = logCandidates;
         _focusKeys = focusKeys.ToHashSet();

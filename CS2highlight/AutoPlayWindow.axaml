@@ -7,7 +7,7 @@
 
     <DockPanel Margin="14">
         <StackPanel DockPanel.Dock="Top" Spacing="10">
-            <TextBlock TextWrapping="Wrap" Opacity="0.8" FontSize="12"
+            <TextBlock x:Name="HelpText" TextWrapping="Wrap" Opacity="0.8" FontSize="12"
                        Text="Run 'exec cs2hl' in CS2 first and wait until the demo has loaded. Press Start (OBS recording is started/paused automatically if enabled below), then click into the CS2 window before the countdown ends. Do not touch the keyboard while it runs. The player reads CS2's console log (game/csgo/console.log) to wait for each seek to finish – add -condebug to CS2's launch options in Steam." />
 
             <StackPanel Orientation="Horizontal" Spacing="6">

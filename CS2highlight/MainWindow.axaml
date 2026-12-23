@@ -32,6 +32,8 @@
                         <Button x:Name="ExportButton" Content="Export to CS2" Click="Export_Click" IsEnabled="False"
                                 Classes="accent" />
                         <Button x:Name="AutoPlayButton" Content="Auto-play…" Click="AutoPlay_Click" IsEnabled="False" />
+                        <Button Content="Load playlist…" Click="LoadPlaylist_Click"
+                                ToolTip.Tip="Auto-play a playlist .cfg made earlier or by another program (e.g. cs2sus.cfg). Run the same file in CS2 with exec first." />
                     </StackPanel>
                     <WrapPanel ItemSpacing="16" LineSpacing="4">
                         <CheckBox x:Name="CopyDemoBox" Content="Copy demo to csgo folder" IsChecked="True" />

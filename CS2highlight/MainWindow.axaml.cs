@@ -465,6 +465,35 @@ public partial class MainWindow : Window
         new AutoPlayWindow(_lastExport.Entries, Cs2Exporter.ConsoleLogCandidates(csgo).ToArray(), FocusKeys()).Show(this);
     }
 
+    /// <summary>Auto-play a playlist cfg from disk; no demo needs to be open here.</summary>
+    private async void LoadPlaylist_Click(object? sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var csgo = CsgoFolderBox.Text?.Trim() ?? "";
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Choose playlist",
+                AllowMultiple = false,
+                FileTypeFilter = [new FilePickerFileType("CS2 playlist") { Patterns = ["*.cfg"] }],
+                SuggestedStartLocation = Directory.Exists(Path.Combine(csgo, "cfg"))
+                    ? await StorageProvider.TryGetFolderFromPathAsync(Path.Combine(csgo, "cfg"))
+                    : null
+            });
+            var path = files.FirstOrDefault()?.TryGetLocalPath();
+            if (path == null) return;
+
+            var entries = PlaylistFile.Load(path);
+            new AutoPlayWindow(entries, Cs2Exporter.ConsoleLogCandidates(csgo).ToArray(), [],
+                Path.GetFileNameWithoutExtension(path)).Show(this);
+            StatusText.Text = $"Loaded {entries.Count} steps from {Path.GetFileName(path)}.";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Could not load the playlist: " + ex.Message;
+        }
+    }
+
     private void SetBusy(bool busy, string status)
     {
         Busy.IsVisible = busy;
