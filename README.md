@@ -50,6 +50,7 @@ Runs on **Linux (X11)** and **Windows**.
 - Re-applies the camera a few times after each seek (CS2 may move the camera right after seeking).
 - **Controls OBS** via its WebSocket server: starts the recording, **pauses during seeks/transitions** and stops at the end — the result is one clean film without jumps.
 - Log window showing every step and the relevant console lines.
+- **Load playlist…** plays a playlist `.cfg` from disk, without analyzing the demo again.
 - With the web server running: records the **intro page** before the first clip, shows the **overlay** on the focus players' clips and records the **outro page** over the end of the match.
 
 ### Web pages for OBS (tab *Web / OBS*)
@@ -272,6 +273,28 @@ If you use the numpad yourself, bind those keys again (or run your autoexec). Ea
 For every step auto-play: pauses OBS → presses Numpad + → waits for `Demo Skipping finished at tick N` in the log → releases → taps Numpad 5 at 0.25 / 0.7 / 1.5 s → resumes OBS after 1.7 s → waits for the clip to end.
 
 About 1.7 s of each clip's lead-in is cut by the pause; raise *Sec. before* if you want more build-up.
+
+### Load a playlist
+
+**Load playlist…** (next to *Auto-play…*) opens the auto-play window with the clips from a `.cfg` file. Use it to record an earlier export again, or a playlist made by another program in the same format. No demo has to be open in CS2highlight.
+
+1. In CS2, run the **same** file, e.g. `exec cs2hl` — otherwise clips and lengths don't match. The auto-play window shows the file's name.
+2. Press **Load playlist…** and choose the file in CS2's `cfg` folder.
+3. Continue from step 2 under *Auto-play* above.
+
+Good to know:
+
+- Every export overwrites `cs2hl.cfg`. To keep a playlist, copy it to another name in the same folder (e.g. `mymatch.cfg`, run with `exec mymatch`) and keep its `cs2hl_….dem` in the `csgo` folder.
+- The overlay page is not shown, because the kill data is not in the file. Intro and outro pages still are, if they are turned on.
+- An outro longer than what is left of the demo can end in CS2's menu.
+
+**For other programs:** use the same `+hl_N` / `-hl_N` aliases and keys as `cs2hl.cfg`, and put a comment line before each clip. The title is the rest of the line:
+
+```
+// clip 3 tick=48210 seconds=8.5 player=Name title=Any text
+```
+
+Without that line, the length is read from `(8s)` in the clip's `echo` text.
 
 ---
 
