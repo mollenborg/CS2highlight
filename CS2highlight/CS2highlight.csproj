@@ -10,6 +10,8 @@
         <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
         <!-- Shown under Properties → Details on the Windows .exe -->
         <Product>CS2 Highlights</Product>
+        <!-- A release gets its version from the git tag instead (release.yml) -->
+        <Version>0.3.0</Version>
         <Company>Gamle Gamere</Company>
         <Copyright>Copyright © 2026 Gamle Gamere – https://gamle.dk/cs2hl</Copyright>
     </PropertyGroup>
@@ -31,6 +33,11 @@
     <!-- Window icon (title bar / taskbar on Linux and Windows), loaded as /Assets/app.ico -->
     <ItemGroup>
         <AvaloniaResource Include="Assets\**" />
+    </ItemGroup>
+
+    <!-- Draws the bullet on the overlay page (part of the program, not one of the user's templates) -->
+    <ItemGroup>
+        <EmbeddedResource Include="bullet.js" LogicalName="bullet.js" />
     </ItemGroup>
 
     <!-- The licenses must follow the program in every package -->

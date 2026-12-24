@@ -9,6 +9,9 @@ public enum GameKey
     /// <summary>Numpad 5 → re-apply the current clip's view.</summary>
     Numpad5,
 
+    /// <summary>Numpad / → next view inside the clip.</summary>
+    NumpadDivide,
+
     /// <summary>Numpad . / Del → stop the demo (disconnect).</summary>
     NumpadDel,
 

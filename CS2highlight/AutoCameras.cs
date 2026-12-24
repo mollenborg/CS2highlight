@@ -50,7 +50,7 @@ public sealed class SpaceMap
     private MapGeometry? _geometry;
 
     /// <summary>Points this close to the camera or the target are not checked against the map geometry.</summary>
-    private const float GeometryClearance = 40f;
+    private const float GeometryClearance = 16f;
 
     /// <summary>The map's real collision geometry, if the space file had it.</summary>
     public MapGeometry? Geometry => _geometry;
@@ -321,6 +321,17 @@ public sealed class SpaceMap
             if (IsAir(p) || IsStandSpace(p)) ok++;
         }
         return (ok / (float)(n + 1), sus);
+    }
+
+    /// <summary>
+    /// Free view from a to b. With the map's geometry: nothing solid on the line. Without it: the whole line is known
+    /// to be free and nothing on it looks like a wall.
+    /// </summary>
+    public bool CanSee(Vec3 a, Vec3 b)
+    {
+        if (_geometry != null) return !_geometry.Blocks(a, b, GeometryClearance);
+        var (free, suspicious) = CheckLine(a, b);
+        return free >= 0.9f && suspicious == 0;
     }
 
     // ---------------- File format (Maps/space_<map>.bin) ----------------

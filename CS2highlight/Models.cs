@@ -107,6 +107,25 @@ public sealed class TeamDamageRecord
     public bool Friendly { get; init; }
 }
 
+/// <summary>A smoke cloud: when it is thick enough to hide someone, and its middle.</summary>
+public sealed record SmokeCloud(int StartTick, int EndTick, Vec3 Center)
+{
+    /// <summary>A line closer to the middle than this is hidden by the smoke.</summary>
+    public const float Radius = 144f;
+    /// <summary>The middle of the cloud above the spot where the grenade lies.</summary>
+    public const float CenterHeight = 60f;
+}
+
+/// <summary>A shot, a grenade throw or a knife swing (weapon_fire). Weapon without the "weapon_" prefix.</summary>
+public sealed record ShotRecord(int Tick, string PlayerKey, string Weapon);
+
+/// <summary>A player blinded by a flashbang.</summary>
+public sealed record BlindRecord(int Tick, int RoundIndex, string AttackerKey, string VictimKey, bool Teammate, float Seconds);
+
+/// <summary>Any loss of HP. AttackerKey is null for falls, the bomb and own weapons.</summary>
+public sealed record HitRecord(int Tick, int RoundIndex, string? AttackerKey, string VictimKey, string Weapon, int Damage,
+    int HealthAfter, bool Teammate);
+
 public sealed class RoundInfo
 {
     public int Number { get; init; }
@@ -157,6 +176,15 @@ public sealed class DemoData
     public List<BombAttempt> BombAttempts { get; } = new();
     public Dictionary<string, PlayerStats> Players { get; } = new();
 
+    /// <summary>Where every player was and looked, through the whole demo.</summary>
+    public Tracks Tracks { get; } = new();
+    public List<SmokeCloud> Smokes { get; } = new();
+    public List<ShotRecord> Shots { get; } = new();
+    public List<BlindRecord> Blinds { get; } = new();
+    public List<HitRecord> Hits { get; } = new();
+    /// <summary>When a player left the match; his "death" then is not a real one.</summary>
+    public List<(int Tick, string PlayerKey)> Disconnects { get; } = new();
+
     /// <summary>Clan/team names at the end of the match (empty if the server had none).</summary>
     public string TeamNameT { get; set; } = "";
     public string TeamNameCT { get; set; } = "";
@@ -190,12 +218,19 @@ public sealed class SelectablePlayer : Observable
     public string Display => $"[{Player.Team}] {Player.Name}  ({Player.Kills}/{Player.Deaths})";
 }
 
-public enum ViewKind { FirstPerson, Chase, Victim, Camera }
+public enum ViewKind { FirstPerson, Chase, Victim, Camera, Cuts, Bullet }
 
-public sealed record ViewOption(ViewKind Kind, string Label, CameraShot? Shot = null)
+/// <param name="EntityIndex">Whose eyes / chase camera; 0 = the clip's player (or victim).</param>
+/// <param name="Cuts">For <see cref="ViewKind.Cuts"/>: the views inside the clip, in order. The first starts with the clip.</param>
+/// <param name="Bullet">For <see cref="ViewKind.Bullet"/>: the flight that is shown instead of the clip.</param>
+public sealed record ViewOption(ViewKind Kind, string Label, CameraShot? Shot = null, int EntityIndex = 0,
+    IReadOnlyList<ViewCut>? Cuts = null, BulletView? Bullet = null)
 {
     public override string ToString() => Label;
 }
+
+/// <summary>From this tick the clip is shown with this view.</summary>
+public sealed record ViewCut(int Tick, ViewOption View);
 
 public sealed class Highlight : Observable
 {
@@ -228,6 +263,12 @@ public sealed class Highlight : Observable
     /// <summary>Knife kills start on "Chase cam" (third person behind the player).</summary>
     public bool PreferChase { get; set; }
 
+    /// <summary>Clips where the player's own end is the point (fails): when he dies, and by whom (null = own doing).</summary>
+    public KeyMoment? OwnDeath { get; set; }
+
+    /// <summary>Whose eyes to see from, and from when, before the key moment (a team flash: the thrower, then the mate).</summary>
+    public List<(int Tick, string PlayerKey)> Eyes { get; } = new();
+
     /// <summary>Dual grenade clip: both parts share a group number (0 = not a dual clip); part 1 = thrower, 2 = victim.</summary>
     public int DualGroup { get; set; }
     public int DualPart { get; set; }
@@ -259,20 +300,25 @@ public sealed class Highlight : Observable
     /// <param name="cameras">Cameras nearest the player, best first.</param>
     /// <param name="victimCamera">Camera nearest the victim, aimed at the victim; shown as "(victim)".</param>
     /// <param name="autoCameras">Cameras built on the fly for this clip; listed first among the cameras.</param>
+    /// <param name="cuts">Several views inside the clip; listed right after first-person.</param>
+    /// <param name="selectCuts">Start on <paramref name="cuts"/>.</param>
     /// <param name="selectFirstCamera">Start on the first camera. Callers only ask for this when a camera with a
     /// verified free view exists; otherwise the clip starts on first-person (or chase cam for knife kills).</param>
     public void BuildViewOptions(IReadOnlyList<CameraShot> cameras, CameraShot? victimCamera, bool selectFirstCamera,
-        bool selectRandomCamera = false, IReadOnlyList<CameraShot>? autoCameras = null)
+        bool selectRandomCamera = false, IReadOnlyList<CameraShot>? autoCameras = null, ViewOption? cuts = null,
+        bool selectCuts = false)
     {
         ViewOptions.Clear();
         var firstPerson = new ViewOption(ViewKind.FirstPerson, "First-person");
         ViewOptions.Add(firstPerson);
+        if (cuts != null) ViewOptions.Add(cuts);
         var chase = new ViewOption(ViewKind.Chase, "Chase cam");
         ViewOptions.Add(chase);
         if (VictimEntityIndex > 0)
             ViewOptions.Add(new ViewOption(ViewKind.Victim, $"Victim view ({VictimName})"));
         foreach (var a in autoCameras ?? Array.Empty<CameraShot>())
-            ViewOptions.Add(new ViewOption(ViewKind.Camera, $"Camera {a.Spot.Name} · {a.Meters:0} m", a));
+            ViewOptions.Add(new ViewOption(ViewKind.Camera, $"Camera {a.Spot.Name} · {a.Meters:0} m" +
+                (a.Share is { } share ? $" · {share * 100:0} % in view" : ""), a));
 
         // Three cameras: best for the player, the one nearest the victim, then the next for the player
         var playerCams = cameras.Where(c => victimCamera == null || c.Spot != victimCamera.Spot).ToList();
@@ -288,7 +334,9 @@ public sealed class Highlight : Observable
         var cameraOptions = ViewOptions.Where(v => v.Kind == ViewKind.Camera).ToList();
         var victimOption = ViewOptions.FirstOrDefault(v => v.Kind == ViewKind.Victim);
 
-        if (selectRandomCamera && cameraOptions.Count > 0)
+        if (selectCuts && cuts != null)
+            SelectedView = cuts;
+        else if (selectRandomCamera && cameraOptions.Count > 0)
             SelectedView = cameraOptions[Random.Shared.Next(cameraOptions.Count)];
         else if (PreferVictimView && victimOption != null)
             SelectedView = victimOption;
@@ -310,6 +358,14 @@ public sealed class Highlight : Observable
     public bool HasOverlap => OverlapNote.Length > 0;
 
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
+
+    /// <summary>Why the clip's sniper kill has no bullet camera in the dropdown; "" if it has, or if there is no such kill.</summary>
+    public string NoBulletWhy { get; set; } = "";
+    public bool HasNoBullet => NoBulletWhy.Length > 0;
+    public string NoBulletText => $"no bullet camera: {NoBulletWhy}";
+
+    /// <summary>The clip's length in the film with the chosen view. Auto-play starts to record a little into a normal clip.</summary>
+    public double FilmSeconds => SelectedView.Bullet is { } b ? b.FilmSeconds : Seconds - Math.Min(AutoPlayTiming.ResumeAfter, Seconds * 0.5);
 
     public double Seconds => (EndTick - StartTick) / (double)DemoAnalyzer.TickRate;
     public string Title => $"R{RoundNumber}  {PlayerName}  —  {string.Join(" + ", Tags)}";

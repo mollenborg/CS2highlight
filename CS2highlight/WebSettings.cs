@@ -52,6 +52,11 @@ public sealed class WebSettings
     public string OverlayTemplate { get; set; } = "standard.html";
     public bool OverlayInAutoPlay { get; set; } = true;
 
+    /// <summary>Draw the bullet on the overlay page in the bullet camera.</summary>
+    public bool BulletDraw { get; set; } = true;
+    /// <summary>Play the bullet's sounds; auto-play mutes the game in OBS meanwhile.</summary>
+    public bool BulletSound { get; set; } = true;
+
     public string TemplateFor(PageKind kind) => kind switch
     {
         PageKind.Intro => IntroTemplate,
@@ -120,10 +125,11 @@ public static class Templates
         Directory.CreateDirectory(SoundsFolder);
 
         if (!Directory.Exists(AppPaths.DefaultWebDir)) return;
+        var hadBulletSounds = Directory.Exists(BulletOverlay.SoundsFolder); // the user may have replaced or deleted some
         foreach (var src in Directory.EnumerateFiles(AppPaths.DefaultWebDir, "*", SearchOption.AllDirectories))
         {
             var dst = Path.Combine(AppPaths.WebDir, Path.GetRelativePath(AppPaths.DefaultWebDir, src));
-            if (File.Exists(dst)) continue;
+            if (File.Exists(dst) || (hadBulletSounds && Path.GetDirectoryName(dst) == BulletOverlay.SoundsFolder)) continue;
             Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
             File.Copy(src, dst);
         }
@@ -132,7 +138,7 @@ public static class Templates
     /// <summary>Sounds for the intro/outro: web/assets/sounds, served as /assets/sounds/&lt;file&gt;.</summary>
     public static string SoundsFolder => Path.Combine(AppPaths.WebDir, "assets", "sounds");
 
-    private static readonly string[] SoundExtensions = [".mp3", ".ogg", ".wav", ".m4a", ".flac", ".opus", ".webm"];
+    public static readonly string[] SoundExtensions = [".mp3", ".ogg", ".wav", ".m4a", ".flac", ".opus", ".webm"];
 
     /// <summary>The sound files the browser can play, sorted by name.</summary>
     public static List<string> ListSounds()

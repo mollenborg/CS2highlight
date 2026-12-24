@@ -12,7 +12,10 @@ namespace CS2highlight;
 ///  2. Wait for "Demo Skipping finished at tick N" in the log, then a short settle time
 ///  3. Release numpad +          → the view is set, playback resumes, the chain advances
 ///  4. Tap numpad 5 a few times  → re-apply the view (CS2 may move the camera after a seek)
-///  5. Wait the clip length, then the next step
+///  5. Wait the clip length – tapping numpad / where a clip changes view – then the next step
+///
+/// A bullet camera (see <see cref="BulletCfg"/>) starts while the demo stands still: numpad / makes CS2 fly the camera,
+/// and the log shows when it has arrived. The frame rate decides the speed, so it is measured before anything is recorded.
 ///
 /// If no console log is found it falls back to fixed timing.
 /// </summary>
@@ -35,6 +38,11 @@ public partial class AutoPlayWindow : Window
 
     /// <summary>OBS Browser sources showing our pages, by page (found via the WebSocket at the start).</summary>
     private Dictionary<PageKind, List<string>> _obsPages = new();
+
+    private bool HasBullets => _entries.Any(e => e.Bullet != BulletRole.None);
+
+    /// <summary>When CS2 answered "demo_goto" (the first and last line of a flight and of the frame rate test).</summary>
+    private readonly List<DateTime> _tickAnswers = [];
 
     /// <summary>Seconds after resuming when the view is re-applied.</summary>
     private static readonly double[] ReapplyAfterResume = [0.25, 0.7, 1.5];
@@ -74,6 +82,7 @@ public partial class AutoPlayWindow : Window
 
         UiSettings.Save(this);
         _cts = new CancellationTokenSource();
+        (_soundChecked, _muteGame) = (false, false);
         StartButton.IsEnabled = false;
         StopButton.IsEnabled = true;
         var settle = (double)(HoldBox.Value ?? 0.3m);
@@ -89,7 +98,8 @@ public partial class AutoPlayWindow : Window
             await FinishObsAsync();
 
             // The recording is done: stop the demo in CS2 (numpad . = disconnect, bound in cs2hl.cfg)
-            await keys.TapAsync(GameKey.NumpadDel);
+            if (HasBullets) await StopAndUnlockAsync(keys);
+            else await keys.TapAsync(GameKey.NumpadDel);
             Log("Demo stopped in CS2 (numpad . → disconnect).");
             StepText.Text = _obs != null && _obsStartedByUs
                 ? "Done – the recording has been stopped."
@@ -97,18 +107,21 @@ public partial class AutoPlayWindow : Window
         }
         catch (OperationCanceledException)
         {
-            StepText.Text = "Stopped.";
+            StepText.Text = "Stopped." + (HasBullets ? $" {UnlockHint}" : "");
             await FinishObsAsync();
         }
         catch (Exception ex)
         {
             StepText.Text = "Error: " + ex.Message;
             Log("Error: " + ex.Message);
+            if (HasBullets) Log(UnlockHint);
             await FinishObsAsync();
         }
         finally
         {
             if (OverlayServer.Shared.IsRunning) OverlayServer.Shared.Hide();
+            OverlayServer.Shared.ClearFlight();
+            await UnmuteGameAsync();
             if (_obs != null) await _obs.DisposeAsync();
             _obs = null;
             StartButton.IsEnabled = true;
@@ -130,6 +143,7 @@ public partial class AutoPlayWindow : Window
         var parts = new List<string>();
         if (s.IntroInAutoPlay) parts.Add($"intro {s.IntroSeconds:0} s");
         if (s.OverlayInAutoPlay) parts.Add("overlay on the focus players' clips");
+        if (s.BulletDraw) parts.Add("the bullet in the bullet camera");
         if (s.OutroInAutoPlay) parts.Add($"outro {s.OutroSeconds:0} s over the end of the match (with its sound)");
         return parts.Count > 0 ? "Web pages: " + string.Join(", ", parts) + "." : "Web pages: none selected (Web / OBS tab).";
     }
@@ -461,6 +475,7 @@ public partial class AutoPlayWindow : Window
         var log = new ConsoleLogTail(_logCandidates);
         log.LineRead += line =>
         {
+            if (line.Contains("Currently playing")) _tickAnswers.Add(DateTime.UtcNow);
             if (IsInteresting(line)) Log("  CS2 │ " + line);
         };
         log.Start();
@@ -474,6 +489,8 @@ public partial class AutoPlayWindow : Window
             StepText.Text = $"Click into CS2 … starting in {s}";
             await Task.Delay(1000, ct);
         }
+
+        if (HasBullets) await CheckFrameRateAsync(keys, log, ct);
 
         var web = OverlayServer.Shared;
         var webSettings = web.Settings;
@@ -489,7 +506,9 @@ public partial class AutoPlayWindow : Window
             var connected = web.ConnectedPages();
             var wanted = new List<PageKind>();
             if (webSettings.IntroInAutoPlay) wanted.Add(PageKind.Intro);
-            if (webSettings.OverlayInAutoPlay) wanted.Add(PageKind.Overlay);
+            if (webSettings.BulletDraw && HasBullets && _entries.All(e => e.Flight == null))
+                Log("NOTE: this playlist was opened from a file, so the bullet is not drawn. Create the playlist again to get it.");
+            if (webSettings.OverlayInAutoPlay || (webSettings.BulletDraw && _entries.Any(e => e.Flight != null))) wanted.Add(PageKind.Overlay);
             if (webSettings.OutroInAutoPlay) wanted.Add(PageKind.Outro);
             var missing = wanted.Where(k => !connected.Contains(k)).ToList();
             Log(missing.Count == 0
@@ -508,10 +527,11 @@ public partial class AutoPlayWindow : Window
             Log("Demo resumed.");
         }
 
-        var clipCount = _entries.Count(e => e.Clip != null);
+        var clipCount = _entries.Where(e => e.Clip != null).Select(e => e.Clip).Distinct().Count(); // a bullet camera has two steps with its clip
         Task<bool>? overlayCheck = null;
         var clipNo = 0;
         var outroDone = false;
+        var plainTold = false;
 
         var useLog = true;
         for (var i = 0; i < _entries.Count; i++)
@@ -521,10 +541,14 @@ public partial class AutoPlayWindow : Window
             StepText.Text = $"[{i + 1}/{_entries.Count}] {entry.Label}";
             Log($"Step {i + 1}/{_entries.Count}: {entry.Label} – seeking to tick {entry.Tick}");
             await PauseObsAsync(ct);
+            await UnmuteGameAsync();
+            web.ClearFlight();
 
             if (useWeb)
             {
-                if (entry.Clip != null) clipNo++;
+                if (entry.Clip != null && !_entries.Take(i).Any(e => e.Clip == entry.Clip)) clipNo++;
+                if (entry.Flight is { } flight && webSettings.BulletDraw)
+                    web.ArmFlight(BulletOverlay.Data(flight, entry.Clip?.PlayerName ?? ""));
                 if (outroHere)
                 {
                     // The outro goes on while the recording is paused and the demo seeks, so the end of the match
@@ -589,6 +613,32 @@ public partial class AutoPlayWindow : Window
             {
                 keys.Release(GameKey.NumpadPlus);
             }
+            var released = Stopwatch.StartNew();
+            if (entry.Bullet == BulletRole.Before)
+            {
+                await PlayUntilShotAsync(released, keys, reapply, ct);
+                continue;
+            }
+            if (entry.Bullet == BulletRole.WarmUp)
+            {
+                await Task.Delay(1000, ct); // the demo must play a little with a free camera
+                continue;
+            }
+            if (entry.Bullet == BulletRole.Flight)
+            {
+                if (useWeb && entry.Flight != null && webSettings.BulletDraw && !await web.WaitForFlightPageAsync(3, ct))
+                    Log("WARNING: the overlay page in OBS is not ready – the bullet may be missing in this clip.");
+                await PlayFlightAsync(entry, keys, log, reapply, ct);
+                if (useWeb && web.PlainBullet && !plainTold)
+                {
+                    plainTold = true;
+                    Log("NOTE: OBS draws the page without the graphics card, so the bullet is a simple one. Turn on 'Browser source hardware acceleration' in OBS (Settings → Advanced) and restart OBS.");
+                }
+                continue;
+            }
+
+            if (entry.Cuts is { Count: > 0 } cuts)
+                Log($"View changes at {string.Join(" / ", cuts.Select(c => c.ToString("0.0")))} s.");
             Log($"Released – playing {entry.Seconds:0.0} s{(reapply ? $", re-applying view at {string.Join(" / ", ReapplyAfterResume)} s" : "")}.");
 
             // The outro is shown over the end of the match, so the game's own end sound is recorded with it
@@ -656,9 +706,18 @@ public partial class AutoPlayWindow : Window
         var sw = Stopwatch.StartNew();
         var taps = reapply ? ReapplyAfterResume : Array.Empty<double>();
         var nextTap = 0;
+        var cuts = entry.Cuts ?? [];
+        var nextCut = 0;
 
         while (sw.Elapsed.TotalSeconds < entry.Seconds)
         {
+            // The next view of a clip with cuts (numpad /). Not re-applied: by now the recording is running
+            if (nextCut < cuts.Count && sw.Elapsed.TotalSeconds >= cuts[nextCut])
+            {
+                nextCut++;
+                await keys.TapAsync(GameKey.NumpadDivide);
+            }
+
             if (nextTap < taps.Length && sw.Elapsed.TotalSeconds >= taps[nextTap] && taps[nextTap] < entry.Seconds)
             {
                 await TapViewAsync(entry, keys, log, useLog, ct);
@@ -672,6 +731,168 @@ public partial class AutoPlayWindow : Window
             await Task.Delay(30, ct);
         }
         StepProgress.Value = 1;
+    }
+
+    // ---------- Bullet camera ----------
+
+    private static string UnlockHint =>
+        $"The bullet camera has locked CS2 to {BulletCamera.Fps} frames per second. To undo it, type  disconnect  in CS2 and then  exec {BulletCfg.EndName}  in the main menu.";
+
+    /// <summary>
+    /// Makes CS2 run a file with a known number of lines, one per frame. Stops the run if the frame rate is not locked:
+    /// the flights would be several times too fast.
+    /// </summary>
+    private async Task CheckFrameRateAsync(IKeySender keys, ConsoleLogTail log, CancellationToken ct)
+    {
+        StepText.Text = "Checking the frame rate for the bullet camera";
+        await keys.TapAsync(GameKey.NumpadDivide); // sv_cheats 1
+        await Task.Delay(400, ct);
+        _tickAnswers.Clear();
+        await keys.TapAsync(GameKey.NumpadDivide);
+        if (!await log.WaitForAsync(_ => _tickAnswers.Count >= 2, 6, ct))
+        {
+            if (log.Path != null)
+                throw new InvalidOperationException("CS2 did not answer. Click into CS2 before the countdown ends. If you did, type  disconnect  in CS2, " +
+                    "wait for the main menu, type the exec line again and press Start.");
+            Log("WARNING: without the console log the frame rate cannot be checked – the bullet camera may be too fast.");
+            return;
+        }
+        var fps = (BulletCfg.TestLines + 1) / (_tickAnswers[1] - _tickAnswers[0]).TotalSeconds;
+        Log($"CS2 runs at {fps:0} frames per second (the bullet camera needs {BulletCamera.Fps}).");
+        if (fps > BulletCamera.Fps * 1.15)
+            throw new InvalidOperationException($"CS2 runs at {fps:0} frames per second and not {BulletCamera.Fps}, because a demo was open " +
+                "when the playlist was loaded. Type  disconnect  in CS2, wait for the main menu, type the exec line again and press Start.");
+        if (fps < BulletCamera.Fps * 0.8) Log("WARNING: that is low – the bullet camera will be slower than planned.");
+    }
+
+    /// <summary>
+    /// The shooter's own view: the demo plays, and only the last second before the shot is recorded. The time is counted from
+    /// when the key was released, so the recording stops on the tick where the flight takes over.
+    /// </summary>
+    private async Task PlayUntilShotAsync(Stopwatch released, IKeySender keys, bool reapply, CancellationToken ct)
+    {
+        async Task Until(double seconds) => await Task.Delay(TimeSpan.FromSeconds(Math.Max(0, seconds - released.Elapsed.TotalSeconds)), ct);
+        const double shot = AutoPlayTiming.ResumeAfter + BulletCamera.SecondsBefore;
+
+        StepProgress.Value = 0;
+        var recordAt = _obsNeedsStart ? 0.9 : AutoPlayTiming.ResumeAfter; // OBS takes a while to start a new file
+        foreach (var at in ReapplyAfterResume.Where(t => t < recordAt))
+        {
+            await Until(at);
+            if (reapply) await keys.TapAsync(GameKey.Numpad5);
+        }
+        await Until(recordAt);
+        await ResumeObsAsync(ct);
+        await Until(shot);
+        await PauseObsAsync(ct);
+        StepProgress.Value = 1;
+    }
+
+    /// <summary>The camera is at its first position and the demo stands still. Records the flight and the hit in slow motion.</summary>
+    private async Task PlayFlightAsync(PlaylistEntry entry, IKeySender keys, ConsoleLogTail log, bool reapply, CancellationToken ct)
+    {
+        // CS2 can move the camera just after a seek
+        var sw = Stopwatch.StartNew();
+        foreach (var at in (double[])[0.25, 0.6, 1.0])
+        {
+            await Task.Delay(TimeSpan.FromSeconds(Math.Max(0, at - sw.Elapsed.TotalSeconds)), ct);
+            if (reapply) await keys.TapAsync(GameKey.Numpad5);
+        }
+        await Task.Delay(300, ct);
+        await MuteGameAsync(ct);
+        await ResumeObsAsync(ct);
+        await Task.Delay(60, ct); // in the film the shot comes right after first-person
+
+        var flight = entry.Seconds - BulletCamera.SecondsAfter;
+        sw.Restart();
+        await log.WaitForAsync(_ => false, 0, ct); // skip older lines
+        _tickAnswers.Clear();
+        // The flight starts when the key goes down. The bullet starts on the overlay page when CS2 reports the first line
+        var tap = keys.TapAsync(GameKey.NumpadDivide);
+        if (log.Path != null) await log.WaitForAsync(_ => _tickAnswers.Count >= 1, 2, ct, everyMs: 3);
+        if (log.Path == null || _tickAnswers.Count > 0) OverlayServer.Shared.StartFlight(0.005);
+        await tap;
+        var limit = log.Path == null ? flight : flight * 3 + 2;
+        while (_tickAnswers.Count < 2 && sw.Elapsed.TotalSeconds < limit)
+        {
+            StepProgress.Value = Math.Min(1, sw.Elapsed.TotalSeconds / entry.Seconds);
+            await log.WaitForAsync(_ => _tickAnswers.Count >= 2, 0.05, ct);
+            if (_tickAnswers.Count == 0 && sw.Elapsed.TotalSeconds > 2 && log.Path != null) break;
+        }
+        Log(_tickAnswers.Count >= 2 ? $"The flight took {(_tickAnswers[1] - _tickAnswers[0]).TotalSeconds:0.00} s (planned {flight:0.00})."
+            : log.Path == null ? "Flight sent (no console log to check it with)."
+            : "WARNING: CS2 did not fly the camera.");
+        await Task.Delay(TimeSpan.FromSeconds(BulletCamera.SecondsAfter), ct);
+        StepProgress.Value = 1;
+    }
+
+    /// <summary>Sources that were on and have been muted for a flight.</summary>
+    private readonly List<string> _muted = [];
+    private bool _soundChecked, _muteGame;
+
+    /// <summary>
+    /// The game is silent while the demo stands still and sounds wrong in slow motion, so it is muted in OBS while the
+    /// overlay page plays the bullet's sounds. Not if the page's sound comes through the same source as the game's.
+    /// </summary>
+    private async Task MuteGameAsync(CancellationToken ct)
+    {
+        var web = OverlayServer.Shared;
+        if (_obs == null || !web.IsRunning || web.Settings is not { BulletDraw: true, BulletSound: true }) return;
+        try
+        {
+            if (!_soundChecked)
+            {
+                _soundChecked = true;
+                var pages = _obsPages.GetValueOrDefault(PageKind.Overlay) ?? [];
+                foreach (var name in pages) _muteGame |= await _obs.HasOwnSoundAsync(name, ct);
+                if (!_muteGame && pages.Count > 0)
+                    Log($"NOTE: tick 'Control audio via OBS' on the Browser source '{pages[0]}' in OBS. Then the bullet's sounds are recorded cleanly and the game's sound is muted meanwhile.");
+            }
+            if (!_muteGame) return;
+            foreach (var name in await _obs.GetSoundCapturesAsync(ct))
+            {
+                if (_muted.Contains(name) || await _obs.IsMutedAsync(name, ct)) continue;
+                await _obs.SetMutedAsync(name, true, ct);
+                _muted.Add(name);
+            }
+            if (_muted.Count > 0) Log($"OBS: muted {string.Join(", ", _muted.Select(n => $"'{n}'"))} during the bullet camera.");
+        }
+        catch (ObsRequestException ex)
+        {
+            Log("OBS: " + ex.Message);
+        }
+    }
+
+    /// <summary>Always runs before the next clip and at the end, also after an error, so nothing stays muted.</summary>
+    private async Task UnmuteGameAsync()
+    {
+        if (_obs == null || _muted.Count == 0) return;
+        foreach (var name in _muted.ToList())
+        {
+            try
+            {
+                await _obs.SetMutedAsync(name, false, CancellationToken.None);
+                _muted.Remove(name);
+            }
+            catch (Exception ex)
+            {
+                Log($"WARNING: could not unmute '{name}' in OBS – do it yourself in the audio mixer. ({ex.Message})");
+            }
+        }
+    }
+
+    /// <summary>Closes the demo, and puts the user's fps_max back when the key is released: CS2 refuses it while a demo is open.</summary>
+    private async Task StopAndUnlockAsync(IKeySender keys)
+    {
+        var log = new ConsoleLogTail(_logCandidates);
+        log.Start();
+        keys.Press(GameKey.NumpadDel);
+        try { await Task.Delay(3000); }
+        finally { keys.Release(GameKey.NumpadDel); }
+        if (await log.WaitForAsync(l => l.Contains($"execing {BulletCfg.EndName}"), 3, CancellationToken.None))
+            Log("Your own fps_max is back.");
+        else
+            Log("WARNING: fps_max may still be locked. " + UnlockHint);
     }
 
     /// <summary>

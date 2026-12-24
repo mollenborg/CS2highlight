@@ -6,8 +6,9 @@ namespace CS2highlight;
 
 /// <summary>
 /// The map's real collision geometry (walls, floors, props) as a voxel grid, read from
-/// Maps/space_&lt;map&gt;.bin. On load the solid voxels are grown by a safety margin, so cameras keep clear of
-/// walls and floors.
+/// Maps/space_&lt;map&gt;.bin. Two versions are kept: the solid voxels grown by a safety margin decide where a camera
+/// may stand (well clear of walls and floors); the voxels without margin decide what can be seen. A line of sight that
+/// had to keep the margin too would be refused in almost half of the cases where the view is in fact free.
 /// </summary>
 public sealed class MapGeometry
 {
@@ -20,11 +21,13 @@ public sealed class MapGeometry
     private readonly Vector3 _origin;
     private readonly float _size;
     private readonly int _nx, _ny, _nz;
-    private readonly ulong[] _thick;    // solid + safety margin
+    private readonly ulong[] _raw;      // solid, as in the file: for sight lines
+    private readonly ulong[] _thick;    // solid + safety margin: for where a camera may stand
 
     private MapGeometry(Vector3 origin, float size, int nx, int ny, int nz, ulong[] raw)
     {
         (_origin, _size, _nx, _ny, _nz) = (origin, size, nx, ny, nz);
+        _raw = raw;
         _thick = Grow(raw, (int)MathF.Ceiling(MarginUnits / size));
     }
 
@@ -74,20 +77,19 @@ public sealed class MapGeometry
     }
 
     /// <summary>
-    /// True if the line a→b passes through geometry (with margin). The first and last `clearance` units are not
-    /// checked: the camera and the target player stand there.
+    /// True if a wall, floor or prop is in the way of the line a→b (no margin). The last <paramref name="clearance"/>
+    /// units at each end are not checked: a player's body can touch a wall.
     /// </summary>
     public bool Blocks(Vec3 a, Vec3 b, float clearance)
     {
-        var len = MathF.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y) + (b.Z - a.Z) * (b.Z - a.Z));
+        var d = b - a;
+        var len = d.Length;
         if (len <= 2 * clearance) return false;
-        var step = _size / 2;
-        var n = (int)MathF.Ceiling((len - 2 * clearance) / step);
-        for (var i = 0; i <= n; i++)
-        {
-            var t = (clearance + (len - 2 * clearance) * i / Math.Max(1, n)) / len;
-            if (IsSolid(new Vec3(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t))) return true;
-        }
+        var n = Math.Max(1, (int)MathF.Ceiling((len - 2 * clearance) / (_size / 2)));
+        var p = a + d * (clearance / len);
+        var step = d * ((len - 2 * clearance) / len / n);
+        for (var i = 0; i <= n; i++, p += step)
+            if (!Cell(p, out var x, out var y, out var z) || Bit(_raw, Index(x, y, z))) return true;
         return false;
     }
 

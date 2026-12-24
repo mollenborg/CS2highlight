@@ -12,8 +12,11 @@ public sealed class HighlightOptions
     public bool SpecialKills { get; set; } = true;
     public bool AwpHeadshot { get; set; }
     public bool AwpNoscope { get; set; } = true;
+    /// <summary>AWP kills that are neither a headshot nor a noscope.</summary>
+    public bool AwpOther { get; set; }
     public bool ScoutHeadshot { get; set; }
     public bool ScoutNoscope { get; set; } = true;
+    public bool ScoutOther { get; set; }
     public bool LowHpKills { get; set; } = true;
     public int LowHpMax { get; set; } = 1;
     public bool TeamKills { get; set; }
@@ -50,6 +53,20 @@ public sealed class HighlightOptions
     public bool PlantDenied { get; set; } = true;
     public bool DefuseDenied { get; set; } = true;
 
+    // ---- Fails: the focus player's own mishaps ----
+    /// <summary>Killed by his own grenade, a fall or the bomb.</summary>
+    public bool FailOwnDeath { get; set; } = true;
+    /// <summary>Blinds a teammate who is then killed or badly hurt.</summary>
+    public bool FailTeamFlash { get; set; } = true;
+    /// <summary>Blinds himself and is killed.</summary>
+    public bool FailSelfFlash { get; set; } = true;
+    /// <summary>Goes for a knife kill and dies instead.</summary>
+    public bool FailKnife { get; set; } = true;
+    /// <summary>Is killed with a knife.</summary>
+    public bool FailKnifed { get; set; } = true;
+    /// <summary>Loses at least 20 HP in a fall.</summary>
+    public bool FailFall { get; set; }
+
     /// <summary>Several players from the same team dying close together in a short time, with a focus player involved.</summary>
     public bool Massacres { get; set; } = true;
     public int MassacreMinDeaths { get; set; } = 3;
@@ -59,7 +76,7 @@ public sealed class HighlightOptions
     public double TailSeconds { get; set; } = 3;
 }
 
-public static class HighlightFinder
+public static partial class HighlightFinder
 {
     private static readonly string[] Snipers = ["awp", "ssg08", "scar20", "g3sg1"];
     private static readonly string[] Utility = ["flashbang", "smokegrenade", "decoy"];
@@ -185,6 +202,9 @@ public static class HighlightFinder
                     found.AddRange(FindGrenadeDamage(data, ri, round, grenadeDamageByRound[ri], player, o, lead, tail,
                         usedThrows, ref dualGroup));
 
+                // Fails have their own order of views, so they are not merged with the player's other clips
+                all.AddRange(FindFails(data, ri, round, roundKills, player, o, lead, tail));
+
                 // Dual clips are kept as they are (two parts with deliberately overlapping time)
                 all.AddRange(Merge(found.Where(h => h.DualGroup == 0).ToList()));
                 all.AddRange(found.Where(h => h.DualGroup != 0));
@@ -197,7 +217,10 @@ public static class HighlightFinder
         }
 
         foreach (var h in all)
+        {
             h.StartTick = Math.Max(0, h.StartTick);
+            if (h.Eyes.Count > 0) h.Eyes[0] = (h.StartTick, h.Eyes[0].PlayerKey);
+        }
 
         // A dual clip's second part follows its first part directly
         var sorted = all.OrderBy(h => h.DualPart == 2 ? h.DualSortTick : h.StartTick).ThenBy(h => h.DualPart).ToList();
@@ -706,11 +729,13 @@ public static class HighlightFinder
         {
             if (o.AwpHeadshot && k.Headshot) tags.Add("AWP headshot");
             if (o.AwpNoscope && k.Noscope) tags.Add("AWP noscope");
+            if (o.AwpOther && k is { Headshot: false, Noscope: false }) tags.Add("AWP other shot");
         }
         else if (w == "ssg08")
         {
             if (o.ScoutHeadshot && k.Headshot) tags.Add("scout headshot");
             if (o.ScoutNoscope && k.Noscope) tags.Add("scout noscope");
+            if (o.ScoutOther && k is { Headshot: false, Noscope: false }) tags.Add("scout other shot");
         }
 
         if (o.LowHpKills && k.AttackerHealth > 0 && k.AttackerHealth <= o.LowHpMax)

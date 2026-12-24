@@ -88,6 +88,7 @@ public sealed class OverlayServer
         app.MapGet("/overlay", (HttpRequest r) => Page(PageKind.Overlay, r));
         app.MapGet("/cs2hl.js", () => Results.Text(ClientScript, "text/javascript; charset=utf-8"));
         app.MapGet("/api/state", (string? page, int? gen) => Json(StateFor(page, gen)));
+        app.MapGet("/api/flight", async (int? gen, int? plain, HttpContext ctx) => await FlightStart(gen, plain, ctx.RequestAborted));
         app.MapGet("/api/data", () => Json(DataSnapshot()));
         app.MapPost("/api/show/{page}", (string page) =>
         {
@@ -200,6 +201,71 @@ public sealed class OverlayServer
     {
         lock (_lock) _clip = clip;
         Show(PageKind.Overlay, 0);
+    }
+
+    // ---------- The bullet camera ----------
+
+    private object? _flight; // BulletOverlay.Data for the clip that is about to be shown
+    private DateTime? _flightStart;
+    private DateTime _flightArmedAt;
+
+    /// <summary>Gives the overlay page the bullet of the next clip. It draws nothing until <see cref="StartFlight"/>.</summary>
+    public void ArmFlight(object flight)
+    {
+        lock (_lock)
+        {
+            _flight = flight;
+            _flightStart = null;
+            _flightArmedAt = DateTime.UtcNow;
+            _generation++;
+        }
+    }
+
+    /// <summary>CS2 has started to fly the camera, this long ago.</summary>
+    public void StartFlight(double secondsAgo)
+    {
+        lock (_lock) _flightStart = DateTime.UtcNow.AddSeconds(-secondsAgo);
+    }
+
+    public void ClearFlight()
+    {
+        lock (_lock) (_flight, _flightStart) = (null, null); // the page has stopped by itself
+    }
+
+    /// <summary>Waits until the overlay page in OBS has loaded the flight.</summary>
+    public async Task<bool> WaitForFlightPageAsync(double timeoutSeconds, CancellationToken ct)
+    {
+        var until = DateTime.UtcNow.AddSeconds(timeoutSeconds);
+        while (DateTime.UtcNow < until)
+        {
+            lock (_lock)
+                if (_polls.TryGetValue(PageKind.Overlay, out var p) && p.At > _flightArmedAt && p.Gen == _generation) return true;
+            await Task.Delay(50, ct);
+        }
+        return false;
+    }
+
+    /// <summary>The page has no graphics card to draw with, so it shows the simple bullet.</summary>
+    public bool PlainBullet { get; private set; }
+
+    /// <summary>
+    /// The page asks when to start. The answer is held back until the flight starts, so the bullet is only a few
+    /// thousandths of a second behind the camera.
+    /// </summary>
+    private async Task<IResult> FlightStart(int? gen, int? plain, CancellationToken gone)
+    {
+        PlainBullet = plain == 1;
+        var until = DateTime.UtcNow.AddSeconds(20);
+        while (DateTime.UtcNow < until && !gone.IsCancellationRequested && _app != null)
+        {
+            lock (_lock)
+            {
+                if (gen != _generation || _flight == null) break;
+                if (_flightStart is { } t) return Json(new { elapsed = Math.Round((DateTime.UtcNow - t).TotalMilliseconds, 1) });
+            }
+            await Task.Delay(3, CancellationToken.None);
+        }
+        return Results.NoContent();
     }
 
     public void Hide()
@@ -326,9 +392,11 @@ public sealed class OverlayServer
         WebSettings s;
         MatchSummary m;
         OverlayClip clip;
+        object? flight;
         int gen;
         lock (_lock)
         {
+            flight = _flight;
             s = _settings;
             m = _match;
             clip = _clip ?? OverlayClip.Sample();
@@ -372,8 +440,20 @@ public sealed class OverlayServer
             (visible ? "document.documentElement.classList.add('cs2hl-show');" : "") +
             (preview ? "document.documentElement.classList.add('cs2hl-preview');" : "") +
             $"document.documentElement.style.setProperty('--cs2hl-seconds','{s.SecondsFor(kind).ToString(System.Globalization.CultureInfo.InvariantCulture)}s');" +
-            "</script><script>document.addEventListener('DOMContentLoaded',function(){" + ClientScript + "});</script>";
+            "</script><script>document.addEventListener('DOMContentLoaded',function(){" + ClientScript + "});</script>" +
+            (kind == PageKind.Overlay ? BulletHead(preview, request.Query.ContainsKey("bullet"), flight, s, gen) : "");
         return Html(Inject(html, head));
+    }
+
+    /// <summary>The bullet for the overlay page: the clip's own, or a made-up one that is repeated in the preview.</summary>
+    private static string BulletHead(bool preview, bool sample, object? flight, WebSettings s, int gen)
+    {
+        var data = preview ? sample ? BulletOverlay.Sample() : null : flight;
+        if (data == null) return "";
+        var options = new { gen, loop = preview, volume = s.BulletSound ? Math.Clamp(s.SoundVolume, 0, 100) / 100.0 : 0, sounds = BulletOverlay.Sounds() };
+        // "</" in a player's name must not end the script; the serializer escapes < and >
+        return $"<script>{BulletOverlay.Script}</script><script>document.addEventListener('DOMContentLoaded',function(){{" +
+               $"Cs2hlBullet.run({JsonSerializer.Serialize(data)},{JsonSerializer.Serialize(options)});}});</script>";
     }
 
     /// <summary>All placeholder values for a page. Names ending in _html (and players/scoreboard) are HTML.</summary>

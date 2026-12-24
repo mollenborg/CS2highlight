@@ -94,6 +94,32 @@ public sealed class ObsClient : IAsyncDisposable
         return (data.GetProperty("outputActive").GetBoolean(), data.GetProperty("outputPaused").GetBoolean());
     }
 
+    /// <summary>
+    /// The names of the sources that record the computer's or a program's sound (not microphones and not Browser sources).
+    /// </summary>
+    public async Task<List<string>> GetSoundCapturesAsync(CancellationToken ct)
+    {
+        var data = await RequestAsync("GetInputList", ct);
+        if (!data.TryGetProperty("inputs", out var inputs)) return [];
+        return inputs.EnumerateArray()
+            .Where(i => i.GetProperty("inputKind").GetString() is { } kind &&
+                        (kind.Contains("output_capture") || kind.Contains("audio_application_capture") || kind.Contains("game_capture")))
+            .Select(i => i.GetProperty("inputName").GetString()).OfType<string>().ToList();
+    }
+
+    public async Task<bool> IsMutedAsync(string input, CancellationToken ct) =>
+        (await RequestAsync("GetInputMute", new { inputName = input }, ct)).GetProperty("inputMuted").GetBoolean();
+
+    public Task SetMutedAsync(string input, bool muted, CancellationToken ct) =>
+        RequestAsync("SetInputMute", new { inputName = input, inputMuted = muted }, ct);
+
+    /// <summary>Is "Control audio via OBS" on for this Browser source? Then its sound is recorded by itself.</summary>
+    public async Task<bool> HasOwnSoundAsync(string browserSource, CancellationToken ct)
+    {
+        var data = await RequestAsync("GetInputSettings", new { inputName = browserSource }, ct);
+        return data.TryGetProperty("inputSettings", out var s) && s.TryGetProperty("reroute_audio", out var r) && r.ValueKind == JsonValueKind.True;
+    }
+
     public bool IsOpen => _ws.State == WebSocketState.Open;
 
     /// <summary>All Browser sources: (name, url).</summary>

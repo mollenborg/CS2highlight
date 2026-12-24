@@ -153,7 +153,7 @@ public partial class MainWindow : Window
         return null;
     }
 
-    private void Find_Click(object? sender, RoutedEventArgs e)
+    private async void Find_Click(object? sender, RoutedEventArgs e)
     {
         if (_data == null) return;
 
@@ -176,7 +176,9 @@ public partial class MainWindow : Window
             AwpHeadshot = AwpHsBox.IsChecked == true,
             AwpNoscope = AwpNoscopeBox.IsChecked == true,
             ScoutHeadshot = ScoutHsBox.IsChecked == true,
+            AwpOther = AwpOtherBox.IsChecked == true,
             ScoutNoscope = ScoutNoscopeBox.IsChecked == true,
+            ScoutOther = ScoutOtherBox.IsChecked == true,
             LowHpKills = LowHpBox.IsChecked == true,
             LowHpMax = (int)(LowHpMaxBox.Value ?? 1),
             TeamKills = TeamKillBox.IsChecked == true,
@@ -195,6 +197,12 @@ public partial class MainWindow : Window
             Defuses = DefuseBox.IsChecked == true,
             PlantDenied = PlantDeniedBox.IsChecked == true,
             DefuseDenied = DefuseDeniedBox.IsChecked == true,
+            FailOwnDeath = FailOwnDeathBox.IsChecked == true,
+            FailTeamFlash = FailTeamFlashBox.IsChecked == true,
+            FailSelfFlash = FailSelfFlashBox.IsChecked == true,
+            FailKnife = FailKnifeBox.IsChecked == true,
+            FailKnifed = FailKnifedBox.IsChecked == true,
+            FailFall = FailFallBox.IsChecked == true,
             Massacres = MassacreBox.IsChecked == true,
             MassacreMinDeaths = (int)(MassacreMinBox.Value ?? 3),
             MassacreSeconds = (double)(MassacreSecBox.Value ?? 6),
@@ -203,15 +211,42 @@ public partial class MainWindow : Window
         };
 
         UiSettings.Save(this);
-        var found = HighlightFinder.Find(_data, keys, options);
-        AssignCameras(found);
+
+        // Checking cameras through every clip takes a moment, so it runs in the background
+        var data = _data;
+        var status = StatusText.Text ?? "";
+        var choices = ReadCameraChoices();
+        SetBusy(true, "Finding highlights and cameras…");
+        FindButton.IsEnabled = false;
+        List<Highlight> found;
+        try
+        {
+            string cameraText;
+            (found, cameraText) = await Task.Run(() =>
+            {
+                var list = HighlightFinder.Find(data, keys, options);
+                return (list, CameraAssigner.Assign(data, list, choices));
+            });
+            CameraStatus.Text = cameraText;
+            status = $"{found.Count} clips found.";
+        }
+        catch (Exception ex)
+        {
+            status = "Could not find highlights: " + ex.Message;
+            return;
+        }
+        finally
+        {
+            SetBusy(false, status);
+            FindButton.IsEnabled = true;
+        }
 
         _highlights.Clear();
         foreach (var h in found)
         {
             h.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName == nameof(Highlight.IsSelected)) UpdateVideoLength();
+                if (e.PropertyName is nameof(Highlight.IsSelected) or nameof(Highlight.SelectedView)) UpdateVideoLength();
             };
             _highlights.Add(h);
         }
@@ -221,7 +256,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Recording is resumed this long into each clip in auto-play (the auto-play window's default).</summary>
-    private const double ResumeAfterSeconds = 1.7;
+    private const double ResumeAfterSeconds = AutoPlayTiming.ResumeAfter;
 
     /// <summary>
     /// Expected length of the finished video from the ticked clips, as auto-play records it: each clip from when
@@ -230,7 +265,7 @@ public partial class MainWindow : Window
     private void UpdateVideoLength()
     {
         var selected = _highlights.Where(h => h.IsSelected).ToList();
-        var clips = selected.Sum(h => h.Seconds - Math.Min(ResumeAfterSeconds, h.Seconds * 0.5));
+        var clips = selected.Sum(h => h.FilmSeconds);
         var web = OverlayServer.Shared.Settings;
         var intro = web.IntroInAutoPlay ? web.IntroSeconds : 0;
         var outro = web.OutroInAutoPlay ? web.OutroSeconds : 0;
@@ -258,92 +293,21 @@ public partial class MainWindow : Window
         return cameras;
     }
 
-    /// <summary>Fills each clip's view dropdown: first-person, victim view and the 3 nearest cameras.</summary>
-    private void AssignCameras(List<Highlight> highlights)
+    private CameraChoices ReadCameraChoices()
     {
         var cameras = new List<CameraSpot>();
-        var path = "";
+        var note = "no camera file";
         try
         {
-            cameras = LoadCameras(out path);
+            cameras = LoadCameras(out var path);
+            if (cameras.Count > 0) note = $"{cameras.Count} cameras from {Path.GetFileName(path)}";
         }
         catch (Exception ex)
         {
-            CameraStatus.Text = "Could not read camera file: " + ex.Message;
+            note = "could not read the camera file: " + ex.Message;
         }
-
-        var useByDefault = UseCamerasBox.IsChecked == true;
-        var shift = (float)(CameraShiftBox.Value ?? 30) / 100f;
-        var maxYaw = (float)(CameraViewBox.Value ?? 40);
-        var withCamera = 0;
-
-        foreach (var h in highlights)
-        {
-            // Bomb explosion / defuse: a camera built on the fly from the bomb's position (first choice),
-            // then any bomb-site / defuse-site cameras from the camera file.
-            if (h.SiteCameraKind != CameraKind.Normal)
-            {
-                var target = h.SiteTarget ?? h.FocusPos;
-                var siteShots = new List<CameraShot>();
-                if (target is { } bomb && _data != null &&
-                    BombCamera.Build(_data.Space, bomb, h.SiteCameraKind, h.Site) is { } auto)
-                    siteShots.Add(auto);
-
-                if (cameras.Count > 0)
-                {
-                    var site = h.Site != '\0' ? h.Site
-                        : target is { } st ? Cameras.SiteFromPosition(cameras, st) : '\0';
-                    siteShots.AddRange(Cameras.SiteCameras(cameras, h.SiteCameraKind, site)
-                        .OrderBy(_ => Random.Shared.Next())
-                        .Select(c => target is { } t ? Cameras.FixedOrAim(c, t)
-                            : new CameraShot(c, c.Pitch ?? 0, c.Yaw ?? 0)));
-                }
-
-                if (siteShots.Count > 0)
-                {
-                    h.BuildViewOptions(siteShots, null, selectFirstCamera: true);
-                    withCamera++;
-                    continue;
-                }
-            }
-
-            // Part 2 of a dual grenade clip follows the victim: an auto camera centred on the victim by default
-            var victimPart = h.DualPart == 2;
-            var clipShift = victimPart ? 0f : shift;
-
-            // On-the-fly cameras (primary): from the side and over the killer's shoulder
-            var autoShots = _data != null && h.FocusPos is { } kpos
-                ? KillCamera.Build(_data.Space, kpos, h.OtherPos, clipShift)
-                : new List<CameraShot>();
-
-            // In the victim part the camera's "killer" is the victim (the grenade is the other point): name it so
-            if (victimPart)
-                autoShots = autoShots.Select(a => a with
-                {
-                    Spot = a.Spot with { Name = a.Spot.Name == "auto killer" ? "auto victim" : a.Spot.Name + " (victim)" }
-                }).ToList();
-
-            var shots = cameras.Count > 0 && h.FocusPos is { } pos
-                ? Cameras.NearestN(cameras, pos, 3, h.OtherPos, clipShift, maxYawOffset: maxYaw)
-                : new List<CameraShot>();
-
-            // Camera nearest the victim, aimed at the victim (shifted toward the attacker)
-            var victimCam = cameras.Count > 0 && h.VictimPos is { } vpos
-                ? Cameras.NearestN(cameras, vpos, 1, h.KillerPos, shift, maxYawOffset: maxYaw).FirstOrDefault()
-                : null;
-
-            // Only start on a camera when an automatic camera with a verified free view was found;
-            // otherwise first-person (camera-file cameras are still in the dropdown)
-            var startOnCamera = victimPart
-                ? autoShots.Count > 0 || shots.Count > 0 // victim part: any camera beats first-person
-                : useByDefault && autoShots.Count > 0;
-            h.BuildViewOptions(shots, victimCam, startOnCamera, autoCameras: autoShots);
-            if (autoShots.Count > 0 || shots.Count > 0 || victimCam != null) withCamera++;
-        }
-
-        var fileText = cameras.Count > 0 ? $"{cameras.Count} cameras from {Path.GetFileName(path)}" : "no camera file";
-        var spaceText = _data?.SpaceFile is { Length: > 0 } sf ? $"auto cameras + {sf}" : "auto cameras (this demo only)";
-        CameraStatus.Text = $"{spaceText} · {fileText} · camera available for {withCamera} of {highlights.Count} clips";
+        return new CameraChoices(cameras, note, UseCamerasBox.IsChecked == true, CutsBox.IsChecked == true,
+            (float)(CameraShiftBox.Value ?? 30) / 100f, (float)(CameraViewBox.Value ?? 40));
     }
 
     private void AllCamera_Click(object? sender, RoutedEventArgs e)
@@ -438,12 +402,14 @@ public partial class MainWindow : Window
                 CleanHud = CleanHudBox.IsChecked == true,
                 HideDemoUi = HideDemoUiBox.IsChecked == true,
                 XRay = XRayBox.IsChecked == true,
+                FlashOpacity = FlashDimBox.IsChecked == true ? (double)(FlashDimPercentBox.Value ?? 20) / 100 : null,
                 ChaseCam = ChaseBox.IsChecked == true,
                 ChaseSpecMode = (int)(ChaseModeBox.Value ?? 2),
                 IntroCamera = intro,
                 IntroTick = introTick,
                 IntroLabel = introLabel,
-                IntroSeconds = introSeconds
+                IntroSeconds = introSeconds,
+                OwnFpsMax = selected.Any(h => h.SelectedView.Kind == ViewKind.Bullet) ? FrameLimit.Own(CsgoFolderBox.Text?.Trim() ?? "") : "400"
             });
 
             _lastExport = result;

@@ -52,7 +52,7 @@ public sealed class ConsoleLogTail
     }
 
     /// <summary>Waits until a line matching <paramref name="match"/> appears. Returns false on timeout.</summary>
-    public async Task<bool> WaitForAsync(Func<string, bool> match, double timeoutSeconds, CancellationToken ct)
+    public async Task<bool> WaitForAsync(Func<string, bool> match, double timeoutSeconds, CancellationToken ct, int everyMs = 30)
     {
         var deadline = DateTime.UtcNow.AddSeconds(timeoutSeconds);
         do
@@ -62,7 +62,7 @@ public sealed class ConsoleLogTail
                 LineRead?.Invoke(line);
                 if (match(line)) return true;
             }
-            await Task.Delay(30, ct);
+            await Task.Delay(everyMs, ct);
         } while (DateTime.UtcNow < deadline);
         return false;
     }

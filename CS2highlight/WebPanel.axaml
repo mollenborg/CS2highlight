@@ -44,11 +44,16 @@
                     <Button Content="Open sounds folder" Click="OpenSounds_Click" />
                 </StackPanel>
                 <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7"
-                           Text="Put .mp3, .ogg or .wav files in assets/sounds and pick them for the intro/outro (Refresh lists). In OBS, tick 'Control audio via OBS' on the intro and outro Browser sources, so the sound is recorded." />
+                           Text="Put .mp3, .ogg or .wav files in assets/sounds and pick them for the intro/outro (Refresh lists). In OBS, tick 'Control audio via OBS' on the Browser sources, so the sound is recorded." />
 
                 <TextBlock Text="During auto-play" FontWeight="SemiBold" Margin="0,6,0,0" />
                 <CheckBox x:Name="IntroAutoBox" Content="Show the intro before the first clip" />
                 <CheckBox x:Name="OverlayAutoBox" Content="Show the overlay on the focus players' clips" />
+                <CheckBox x:Name="BulletDrawBox" Content="Draw the bullet in the bullet camera" />
+                <CheckBox x:Name="BulletSoundBox" Margin="24,0,0,0"
+                          ToolTip.Tip="Uses the overlay page. Tick 'Control audio via OBS' on its Browser source; auto-play then mutes the game in OBS while the bullet flies. Your own sounds: assets/sounds/bullet.">
+                    <TextBlock TextWrapping="Wrap" Text="with sounds (the game is muted meanwhile)" />
+                </CheckBox>
                 <CheckBox x:Name="OutroAutoBox" Content="Show the outro after the last clip" />
                 <TextBlock TextWrapping="Wrap" FontSize="12" Opacity="0.7"
                            Text="The recording runs while the intro and outro are shown, for the time set for each page. The demo is paused under the intro, so only the page's sound is recorded. The outro lies over the end of the match, so the game's end sound is recorded too." />
@@ -143,6 +148,7 @@
                 </DockPanel>
                 <StackPanel Orientation="Horizontal" Spacing="6">
                     <Button Content="Preview" Click="PreviewOverlay_Click" />
+                    <Button Content="Preview bullet" Click="PreviewBullet_Click" />
                     <Button Content="Hide everything in OBS" Click="HideAll_Click" />
                 </StackPanel>
             </StackPanel>

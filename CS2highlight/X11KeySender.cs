@@ -13,6 +13,7 @@ public sealed class X11KeySender : IKeySender
     {
         GameKey.NumpadPlus => 0xFFAB, // KP_Add
         GameKey.Numpad5 => 0xFFB5, // KP_5
+        GameKey.NumpadDivide => 0xFFAF, // KP_Divide
         GameKey.NumpadDel => 0xFF9F, // KP_Delete
         GameKey.NumpadMultiply => 0xFFAA, // KP_Multiply
         GameKey.Numpad0 => 0xFF9E, // KP_Insert

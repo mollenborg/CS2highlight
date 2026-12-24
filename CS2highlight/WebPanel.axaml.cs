@@ -97,6 +97,8 @@ public partial class WebPanel : UserControl
         IntroAutoBox.IsChecked = _settings.IntroInAutoPlay;
         OverlayAutoBox.IsChecked = _settings.OverlayInAutoPlay;
         OutroAutoBox.IsChecked = _settings.OutroInAutoPlay;
+        BulletDrawBox.IsChecked = _settings.BulletDraw;
+        BulletSoundBox.IsChecked = _settings.BulletSound;
 
         IntroTitleBox.Text = _settings.IntroTitle;
         IntroContentBox.Text = _settings.IntroContent;
@@ -151,6 +153,8 @@ public partial class WebPanel : UserControl
         _settings.IntroInAutoPlay = IntroAutoBox.IsChecked == true;
         _settings.OverlayInAutoPlay = OverlayAutoBox.IsChecked == true;
         _settings.OutroInAutoPlay = OutroAutoBox.IsChecked == true;
+        _settings.BulletDraw = BulletDrawBox.IsChecked == true;
+        _settings.BulletSound = BulletSoundBox.IsChecked == true;
 
         _settings.IntroTemplate = IntroTemplateBox.SelectedItem as string ?? "standard.html";
         _settings.IntroTitle = IntroTitleBox.Text ?? "";
@@ -177,7 +181,7 @@ public partial class WebPanel : UserControl
     {
         foreach (var t in new[] { IntroTitleBox, IntroContentBox, OutroTitleBox, OutroContentBox })
             t.TextChanged += (_, _) => Changed();
-        foreach (var c in new[] { LanBox, StartWithAppBox, IntroAutoBox, OverlayAutoBox, OutroAutoBox,
+        foreach (var c in new[] { LanBox, StartWithAppBox, IntroAutoBox, OverlayAutoBox, OutroAutoBox, BulletDrawBox, BulletSoundBox,
                      IntroPlayersBox, OutroScoreboardBox })
             c.IsCheckedChanged += (_, _) => Changed();
         foreach (var n in new[] { PortBox, IntroSecondsBox, OutroSecondsBox, SoundVolumeBox })
@@ -347,6 +351,12 @@ public partial class WebPanel : UserControl
     private async void PreviewIntro_Click(object? sender, RoutedEventArgs e) => await PreviewAsync(PageKind.Intro);
     private async void PreviewOutro_Click(object? sender, RoutedEventArgs e) => await PreviewAsync(PageKind.Outro);
     private async void PreviewOverlay_Click(object? sender, RoutedEventArgs e) => await PreviewAsync(PageKind.Overlay);
+
+    private async void PreviewBullet_Click(object? sender, RoutedEventArgs e)
+    {
+        ApplySettings();
+        await OpenUrlAsync("/overlay?preview=1&bullet=1");
+    }
 
     private void ShowNow(PageKind kind)
     {

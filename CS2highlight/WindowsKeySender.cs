@@ -9,6 +9,7 @@ namespace CS2highlight;
 public sealed class WindowsKeySender : IKeySender
 {
     private const uint InputKeyboard = 1;
+    private const uint KeyEventFExtended = 0x0001;
     private const uint KeyEventFKeyUp = 0x0002;
     private const uint KeyEventFScanCode = 0x0008;
 
@@ -48,11 +49,12 @@ public sealed class WindowsKeySender : IKeySender
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint count, Input[] inputs, int size);
 
-    /// <summary>Set-1 scan codes (numpad keys are not "extended").</summary>
+    /// <summary>Set-1 scan codes. Numpad keys are not "extended", except numpad / (without the flag it is the main keyboard's key).</summary>
     private static ushort ScanCode(GameKey key) => key switch
     {
         GameKey.NumpadPlus => 0x4E,
         GameKey.Numpad5 => 0x4C,
+        GameKey.NumpadDivide => 0x35,
         GameKey.NumpadDel => 0x53,
         GameKey.NumpadMultiply => 0x37,
         GameKey.Numpad0 => 0x52,
@@ -74,6 +76,7 @@ public sealed class WindowsKeySender : IKeySender
                 {
                     Scan = ScanCode(key),
                     Flags = KeyEventFScanCode | (up ? KeyEventFKeyUp : 0)
+                            | (key == GameKey.NumpadDivide ? KeyEventFExtended : 0)
                 }
             }
         };

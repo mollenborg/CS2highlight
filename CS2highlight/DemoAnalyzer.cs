@@ -24,6 +24,9 @@ public static class DemoAnalyzer
         // Open space for automatic cameras (floors, walls, free lines)
         var space = SpaceCollector.Attach(demo, data.Space);
 
+        // Positions and aim, smokes and shots, for checking cameras through a whole clip and for placing cuts
+        TrackCollector.Attach(demo, data);
+
         // round_start = freeze time begins (players are in spawn)
         var freezeStartTick = 0;
         demo.Source1GameEvents.RoundStart += _ => freezeStartTick = demo.CurrentDemoTick.Value;
@@ -156,6 +159,13 @@ public static class DemoAnalyzer
         // and all HE/fire hits (enemies and teammates) for the "grenade damage" highlight
         demo.Source1GameEvents.PlayerHurt += e =>
         {
+            if (current != null && e.Player != null && e.DmgHealth > 0)
+            {
+                var own = e.Attacker == null || ReferenceEquals(e.Attacker, e.Player);
+                data.Hits.Add(new HitRecord(demo.CurrentDemoTick.Value, data.Rounds.Count - 1,
+                    own ? null : Register(data, e.Attacker!), Register(data, e.Player), e.Weapon, e.DmgHealth, e.Health,
+                    !own && ToTeam(e.Attacker!.CSTeamNum) == ToTeam(e.Player.CSTeamNum)));
+            }
             if (current == null || e.Player == null || e.Attacker == null) return;
             if (ReferenceEquals(e.Attacker, e.Player) || e.DmgHealth <= 0) return;
             var team = ToTeam(e.Player.CSTeamNum);
@@ -187,6 +197,10 @@ public static class DemoAnalyzer
         demo.Source1GameEvents.PlayerBlind += e =>
         {
             if (current == null || e.Player == null || e.Attacker == null) return;
+            if (e.BlindDuration > 0 && ToTeam(e.Player.CSTeamNum) != Team.None)
+                data.Blinds.Add(new BlindRecord(demo.CurrentDemoTick.Value, data.Rounds.Count - 1,
+                    Register(data, e.Attacker), Register(data, e.Player),
+                    ToTeam(e.Player.CSTeamNum) == ToTeam(e.Attacker.CSTeamNum), e.BlindDuration));
             if (ReferenceEquals(e.Attacker, e.Player) || e.BlindDuration <= 0) return;
             var victimTeam = ToTeam(e.Player.CSTeamNum);
             var attackerTeam = ToTeam(e.Attacker.CSTeamNum);
@@ -349,10 +363,14 @@ public static class DemoAnalyzer
         }
     }
 
+    /// <summary>SteamID64, or "BOT:name" for bots.</summary>
+    internal static string KeyOf(CCSPlayerController p) =>
+        p.SteamID != 0 ? p.SteamID.ToString() : "BOT:" + p.PlayerName;
+
     private static string Register(DemoData data, CCSPlayerController p)
     {
         var steamId = p.SteamID;
-        var key = steamId != 0 ? steamId.ToString() : "BOT:" + p.PlayerName;
+        var key = KeyOf(p);
 
         if (!data.Players.TryGetValue(key, out var stats))
         {

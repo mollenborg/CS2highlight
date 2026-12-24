@@ -3,7 +3,15 @@ using System.Text.RegularExpressions;
 
 namespace CS2highlight;
 
-public readonly record struct Vec3(float X, float Y, float Z);
+public readonly record struct Vec3(float X, float Y, float Z)
+{
+    public static Vec3 operator +(Vec3 a, Vec3 b) => new(a.X + b.X, a.Y + b.Y, a.Z + b.Z);
+    public static Vec3 operator -(Vec3 a, Vec3 b) => new(a.X - b.X, a.Y - b.Y, a.Z - b.Z);
+    public static Vec3 operator *(Vec3 a, float f) => new(a.X * f, a.Y * f, a.Z * f);
+    public static float Dot(Vec3 a, Vec3 b) => a.X * b.X + a.Y * b.Y + a.Z * b.Z;
+    public float Length => MathF.Sqrt(X * X + Y * Y + Z * Z);
+    public float Length2D => MathF.Sqrt(X * X + Y * Y);
+}
 
 /// <summary>What a camera is for, decided by its name.</summary>
 public enum CameraKind { Normal, Spawn, BombSite, DefuseSite }
@@ -40,7 +48,8 @@ public sealed record CameraSpot(string Name, float X, float Y, float Z, float? P
     }
 }
 
-public sealed record CameraShot(CameraSpot Spot, float Pitch, float Yaw, float Distance = 0)
+/// <param name="Share">Checked auto cameras: the part of the clip where the player can be seen (0–1).</param>
+public sealed record CameraShot(CameraSpot Spot, float Pitch, float Yaw, float Distance = 0, float? Share = null)
 {
     /// <summary>Distance in meters (1 unit ≈ 1 inch).</summary>
     public float Meters => Distance / 39.37f;

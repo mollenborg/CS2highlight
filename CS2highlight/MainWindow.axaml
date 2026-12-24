@@ -40,6 +40,12 @@
                         <CheckBox x:Name="CleanHudBox" Content="Clean HUD (kill feed only)" IsChecked="False" />
                         <CheckBox x:Name="HideDemoUiBox" Content="Hide demo controls" IsChecked="True" />
                         <CheckBox x:Name="XRayBox" Content="X-ray" IsChecked="True" />
+                        <StackPanel Orientation="Horizontal" Spacing="4"
+                                    ToolTip.Tip="How strong a flashbang looks through a player's eyes in the demo. CS2 allows 20–100 %; its own setting is 60 %. CS2 remembers the value.">
+                            <CheckBox x:Name="FlashDimBox" Content="Dim flashbangs to" IsChecked="True" />
+                            <NumericUpDown x:Name="FlashDimPercentBox" Value="20" Minimum="20" Maximum="100" Increment="10" Width="110" />
+                            <TextBlock Text="%" VerticalAlignment="Center" />
+                        </StackPanel>
                         <CheckBox x:Name="ChaseBox" Content="Chase cam instead of first-person" />
                         <StackPanel Orientation="Horizontal" Spacing="4">
                             <TextBlock Text="spec_mode" VerticalAlignment="Center" />
@@ -105,12 +111,18 @@
                 <CheckBox x:Name="LostClutchBox" Content="Include lost clutches" Margin="24,0,0,0" />
 
                 <TextBlock Text="Sniper" FontWeight="SemiBold" Margin="0,6,0,0" />
-                <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+                <WrapPanel ItemSpacing="12">
                     <CheckBox x:Name="AwpHsBox" Content="AWP headshot" />
-                    <CheckBox x:Name="AwpNoscopeBox" Grid.Column="1" Content="AWP noscope" IsChecked="True" />
-                    <CheckBox x:Name="ScoutHsBox" Grid.Row="1" Content="Scout headshot" />
-                    <CheckBox x:Name="ScoutNoscopeBox" Grid.Row="1" Grid.Column="1" Content="Scout noscope" IsChecked="True" />
-                </Grid>
+                    <CheckBox x:Name="AwpNoscopeBox" Content="AWP noscope" IsChecked="True" />
+                    <CheckBox x:Name="AwpOtherBox" Content="AWP other shots"
+                              ToolTip.Tip="AWP kills that are neither a headshot nor a noscope" />
+                </WrapPanel>
+                <WrapPanel ItemSpacing="12">
+                    <CheckBox x:Name="ScoutHsBox" Content="Scout headshot" />
+                    <CheckBox x:Name="ScoutNoscopeBox" Content="Scout noscope" IsChecked="True" />
+                    <CheckBox x:Name="ScoutOtherBox" Content="Scout other shots"
+                              ToolTip.Tip="Scout kills that are neither a headshot nor a noscope" />
+                </WrapPanel>
 
                 <TextBlock Text="Other" FontWeight="SemiBold" Margin="0,6,0,0" />
                 <CheckBox x:Name="LowHpBox" Content="Kill with low HP" IsChecked="True" />
@@ -163,6 +175,22 @@
                 <TextBlock Margin="24,0,0,0" FontSize="12" Opacity="0.7" TextWrapping="Wrap"
                            Text="Focus players on one team: only when that team denies. On both teams: all denials." />
 
+                <TextBlock Text="Fails (the focus player's own mishaps)" FontWeight="SemiBold" Margin="0,6,0,0" />
+                <WrapPanel ItemSpacing="12">
+                    <CheckBox x:Name="FailOwnDeathBox" Content="Own grenade, fall or bomb" IsChecked="True"
+                              ToolTip.Tip="Killed by his own molotov or grenade, by falling or by the bomb" />
+                    <CheckBox x:Name="FailTeamFlashBox" Content="Team flash" IsChecked="True"
+                              ToolTip.Tip="Blinds a teammate who is then killed, or loses 20 HP or more" />
+                    <CheckBox x:Name="FailSelfFlashBox" Content="Flashes himself" IsChecked="True"
+                              ToolTip.Tip="Blinds himself and is killed" />
+                    <CheckBox x:Name="FailKnifeBox" Content="Failed knife" IsChecked="True"
+                              ToolTip.Tip="Swings the knife at an enemy and dies within 5 seconds instead" />
+                    <CheckBox x:Name="FailKnifedBox" Content="Knifed" IsChecked="True"
+                              ToolTip.Tip="Is killed with a knife" />
+                    <CheckBox x:Name="FailFallBox" Content="Falls (20+ HP)"
+                              ToolTip.Tip="Loses 20 HP or more in a fall and survives; it can be on purpose" />
+                </WrapPanel>
+
                 <CheckBox x:Name="MassacreBox" Content="Massacre (same team dying close together)" IsChecked="True" />
                 <StackPanel Orientation="Horizontal" Spacing="6" Margin="24,0,0,0">
                     <TextBlock Text="At least" VerticalAlignment="Center" />
@@ -185,6 +213,10 @@
                 <Separator />
                 <TextBlock Text="Cameras" FontWeight="SemiBold" />
                 <CheckBox x:Name="UseCamerasBox" IsChecked="True" Content="Camera by default (auto camera; can be changed per clip)" />
+                <CheckBox x:Name="CutsBox" IsChecked="True"
+                          ToolTip.Tip="Clips start on 'Auto cuts' when there is time for more than one view: never in the middle of a spray, and at least a second before the kill. Can be changed per clip.">
+                    <TextBlock TextWrapping="Wrap" Text="Change view inside a clip (auto cuts)" />
+                </CheckBox>
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="…" Margin="6,0,0,0" Click="BrowseCameras_Click" />
                     <TextBox x:Name="CameraFolderBox" PlaceholderText="Folder with cam_&lt;map&gt;.cfg" />
@@ -232,15 +264,17 @@
                                     <DockPanel>
                                         <!-- View: first-person, victim view or one of the nearest cameras -->
                                         <ComboBox DockPanel.Dock="Right" Margin="12,0,4,0" VerticalAlignment="Center"
-                                                  MinWidth="200"
+                                                  MinWidth="200" MaxWidth="290"
                                                   ItemsSource="{Binding ViewOptions}"
                                                   SelectedItem="{Binding SelectedView}">
                                             <ComboBox.ItemTemplate>
                                                 <DataTemplate x:DataType="local:ViewOption">
-                                                    <TextBlock Text="{Binding Label}" />
+                                                    <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis"
+                                                               ToolTip.Tip="{Binding Label}" />
                                                 </DataTemplate>
                                             </ComboBox.ItemTemplate>
                                         </ComboBox>
+                                        <StackPanel>
                                         <CheckBox IsChecked="{Binding IsSelected}">
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
@@ -251,6 +285,10 @@
                                                            Foreground="Orange" FontSize="12" TextWrapping="Wrap" />
                                             </StackPanel>
                                         </CheckBox>
+                                        <!-- A sniper kill that cannot have the bullet camera in the dropdown: why not -->
+                                        <TextBlock Text="{Binding NoBulletText}" IsVisible="{Binding HasNoBullet}" Margin="28,2,0,2"
+                                                   FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
+                                        </StackPanel>
                                     </DockPanel>
                                     </Border>
                                 </DataTemplate>
