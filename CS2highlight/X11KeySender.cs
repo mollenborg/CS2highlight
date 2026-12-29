@@ -4,7 +4,8 @@ namespace CS2highlight;
 
 /// <summary>
 /// Sends fake key presses to the focused window on X11 via the XTest extension
-/// (libXtst, normally installed with X11). Works only in an X11 session, not under Wayland.
+/// (libXtst, normally installed with X11). Under Wayland the desktop asks for permission or blocks the keys, so there it is
+/// only the reserve for <see cref="UinputKeySender"/>.
 /// </summary>
 public sealed class X11KeySender : IKeySender
 {
@@ -20,6 +21,13 @@ public sealed class X11KeySender : IKeySender
         _ => throw new ArgumentOutOfRangeException(nameof(key))
     };
 
+    public const string WaylandHint =
+        "Under Wayland the desktop may ask for permission or block the keys – see 'Linux: Wayland' in the README.";
+
+    public string Description => "X11 (XTest)";
+
+    public string? BlockedHint => KeySender.IsWayland ? WaylandHint : null;
+
     private IntPtr _display;
 
     [DllImport("libX11.so.6")] private static extern IntPtr XOpenDisplay(IntPtr name);
@@ -32,7 +40,7 @@ public sealed class X11KeySender : IKeySender
     {
         _display = XOpenDisplay(IntPtr.Zero);
         if (_display == IntPtr.Zero)
-            throw new InvalidOperationException("Could not open the X11 display (are you running X11, not Wayland?).");
+            throw new InvalidOperationException("Could not send keys: there is no X11 display. Under Wayland, give access to /dev/uinput – see 'Linux: Wayland' in the README.");
     }
 
     public void Press(GameKey key) => Send(Keysym(key), true);

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.WebSockets;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 
@@ -89,11 +90,14 @@ public partial class AutoPlayWindow : Window
         var countdown = (int)(CountdownBox.Value ?? 5m);
         var reapply = ReapplyBox.IsChecked == true;
         var resumeAfter = (double)(ResumeBox.Value ?? 1.7m);
+        var started = false; // nothing has been sent to CS2 yet
 
         try
         {
-            using var keys = KeySender.Create();
+            // Made before the countdown: the desktop needs a moment to find a new (virtual) keyboard
+            using var keys = KeySender.Create(Log);
             if (ObsBox.IsChecked == true) await ConnectObsAsync(_cts.Token);
+            started = true;
             await RunAsync(keys, settle, countdown, reapply, resumeAfter, _cts.Token);
             await FinishObsAsync();
 
@@ -114,7 +118,7 @@ public partial class AutoPlayWindow : Window
         {
             StepText.Text = "Error: " + ex.Message;
             Log("Error: " + ex.Message);
-            if (HasBullets) Log(UnlockHint);
+            if (HasBullets && started) Log(UnlockHint);
             await FinishObsAsync();
         }
         finally
@@ -253,7 +257,15 @@ public partial class AutoPlayWindow : Window
         var host = string.IsNullOrWhiteSpace(ObsHostBox.Text) ? "localhost" : ObsHostBox.Text.Trim();
         var port = (int)(ObsPortBox.Value ?? 4455m);
         _obs = new ObsClient();
-        await _obs.ConnectAsync(host, port, ObsPasswordBox.Text, ct);
+        try
+        {
+            await _obs.ConnectAsync(host, port, ObsPasswordBox.Text, ct);
+        }
+        catch (WebSocketException ex)
+        {
+            throw new InvalidOperationException($"Could not connect to OBS at {host}:{port} ({ex.Message}). Is OBS open, and is the WebSocket server " +
+                "enabled with the same port (OBS → Tools → WebSocket Server Settings)? To play without recording, untick 'Control OBS'.", ex);
+        }
         Log($"Connected to OBS at {host}:{port}.");
 
         var (active, paused) = await _obs.GetRecordStatusAsync(ct);
@@ -753,7 +765,7 @@ public partial class AutoPlayWindow : Window
         {
             if (log.Path != null)
                 throw new InvalidOperationException("CS2 did not answer. Click into CS2 before the countdown ends. If you did, type  disconnect  in CS2, " +
-                    "wait for the main menu, type the exec line again and press Start.");
+                    "wait for the main menu, type the exec line again and press Start." + (keys.BlockedHint is { } hint ? " " + hint : ""));
             Log("WARNING: without the console log the frame rate cannot be checked – the bullet camera may be too fast.");
             return;
         }

@@ -61,6 +61,8 @@ public sealed class WindowsKeySender : IKeySender
         _ => throw new ArgumentOutOfRangeException(nameof(key))
     };
 
+    public string Description => "Windows (SendInput)";
+
     public void Press(GameKey key) => Send(key, false);
 
     public void Release(GameKey key) => Send(key, true);

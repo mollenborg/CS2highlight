@@ -2,7 +2,7 @@
 
 A desktop app (C# / Avalonia) that analyses a **Counter-Strike 2 demo**, finds the good and funny moments for the players you choose, and plays them back in CS2 as a playlist — optionally fully automatic, with OBS recording one continuous highlight film.
 
-Runs on **Linux (X11)** and **Windows**.
+Runs on **Linux (Wayland and X11)** and **Windows**.
 
 **[Step-by-step manual with screenshots](https://gamle.dk/cs2hl/en)** · [Manual på dansk](https://gamle.dk/cs2hl)
 
@@ -96,7 +96,7 @@ All check boxes, numbers and folders in the main window and the auto-play window
 
 - Counter-Strike 2 (Steam)
 - OBS Studio 28+ (only for automatic recording)
-- **Linux:** an **X11** session (auto-play key presses use XTest and do not work under Wayland)
+- **Linux:** Wayland or X11. Under Wayland, auto-play needs access to `/dev/uinput`, which Steam normally gives, see [Linux: Wayland](#linux-wayland)
 - **Windows:** CS2 must not run as administrator (otherwise key presses from the app are blocked)
 
 The downloads include .NET, so nothing else has to be installed.
@@ -161,6 +161,21 @@ NuGet packages: `Avalonia` 12, `DemoFile.Game.Cs` 0.46.
 - **Settings → Video**: set *Base (Canvas)* to your monitor resolution and *Output (Scaled)* to the same aspect ratio (e.g. 3440×1440 → 2560×1080). For a 16:9 film, run CS2 at 1920×1080 in *Fullscreen Windowed*.
 - Add a **Game Capture** source (on Linux, see below) → right-click → *Transform → Fit to screen*.
 - For intro/outro/overlay: add three **Browser** sources above it (`/intro`, `/outro`, `/overlay`, same size as the canvas, see *Web pages for OBS*).
+
+#### Linux: Wayland
+
+Under Wayland a program may not send key presses to another program. Auto-play therefore makes a **virtual keyboard** through `/dev/uinput`, and the desktop treats it as a real one. Steam's own rules for game controllers normally give the access, so try first. The auto-play log tells which way is used:
+
+- `Keys are sent through a virtual keyboard (/dev/uinput).` – all is well.
+- `NOTE: cannot use /dev/uinput (Permission denied).` – run this line once and restart the computer:
+
+```bash
+echo 'KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"' | sudo tee /etc/udev/rules.d/60-cs2highlight.rules
+```
+
+The rule lets every program you run yourself make a virtual keyboard. Delete the file to undo it.
+
+Without the access, auto-play falls back to X11's way (XTest), and the desktop decides. KDE Plasma asks for permission in a window that can be hidden behind CS2; it can be allowed for good in *System Settings → Legacy X11 App Support*, for all X11 programs. In an X11 session none of this is needed.
 
 #### Linux: Vulkan game capture
 
@@ -366,6 +381,7 @@ If a clip changes view, write one line per change, with the seconds from the cli
 - First-person uses `spec_mode 1; cl_demo_freecam 1; spec_player <slot>` — the entity slot, because `spec_lock_to_accountid` doesn't work when watching your own demo.
 - Cameras use `cl_demo_freecam 0; spec_goto x y z pitch yaw`.
 - The bullet camera runs a file with one `spec_goto` per line over time (`exec_async`). While the demo stands still, CS2 shows a new camera position once per tick × `demo_timescale`, so the flight runs at `demo_timescale 4`.
+- Auto-play's key presses: `SendInput` on Windows, XTest on X11, and a virtual keyboard (uinput) under Wayland.
 - Auto-play reads `console.log`, because the seek runs over several frames and can take from 0.1 s to several seconds. Note that `echo` output is **not** written to `console.log`.
 
 Several of these findings come from the source and notes of [CS Demo Manager](https://github.com/akiver/cs-demo-manager).
@@ -391,10 +407,11 @@ Several of these findings come from the source and notes of [CS Demo Manager](ht
 | The bullet looks simple, without reflections | OBS draws its pages without the graphics card. Turn on *Browser source hardware acceleration* in *Settings → Advanced* and restart OBS. |
 | No bullet in the bullet camera | The overlay page must be open in OBS, above the game capture. The log says if it was not ready. |
 | The game's sound is off in OBS | Auto-play was closed hard during a bullet camera. Turn it on in OBS's audio mixer. |
+| `Could not connect to OBS at …` | OBS is not open, its WebSocket server is off, or the port is not the same in OBS and the auto-play window. OBS also turns the server off in Safe Mode. |
 | `OBS closed the connection (4009)` | Wrong WebSocket password (*Show Connect Info* in OBS). |
 | Black Game/Window Capture (Linux) | Install obs-vkcapture and use `OBS_VKCAPTURE=1 %command%`. |
 | CS2 crashes on FACEIT/other demos | Demos from other CS2 versions may not play; use Valve matchmaking demos. |
-| Keys do nothing (Linux) | You're on Wayland — auto-play needs an X11 session. |
+| `CS2 did not answer`, or the keys do nothing | Click into CS2 before the countdown ends. On Linux with Wayland, see [Linux: Wayland](#linux-wayland). |
 | Keys do nothing (Windows) | CS2 runs as administrator; run it normally. |
 
 ---
